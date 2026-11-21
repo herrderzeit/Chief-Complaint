@@ -44,6 +44,7 @@ namespace ChiefComplaint.Sim.Stats
         public int SymptomsPaged, SymptomsTreatedWithCards, ApSpentOnPages;
         public int TeamAssessments;
         public int SpawnsSkippedTriageFull;
+        public int IntakeReferrals, IntakeGenuineReferrals, IntakeFaultyAdmissions, IntakeFaultsCaught, ClaimsRejected;
         public int AmbulanceUnlockShift, TraumaUnlockShift;
         public int Steps;
     }
@@ -136,6 +137,11 @@ namespace ChiefComplaint.Sim.Stats
             Record.LossCause = game.LossCause;
             Record.FinalReputation = game.Reputation;
             Record.FinalFunding = game.Funding;
+            Record.IntakeReferrals = game.IntakeReferrals;
+            Record.IntakeGenuineReferrals = game.IntakeGenuineReferrals;
+            Record.IntakeFaultyAdmissions = game.IntakeFaultyAdmissions;
+            Record.IntakeFaultsCaught = game.IntakeFaultsCaught;
+            Record.ClaimsRejected = game.ClaimsRejected;
         }
     }
 

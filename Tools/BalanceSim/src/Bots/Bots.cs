@@ -44,6 +44,10 @@ namespace ChiefComplaint.Sim.Bots
         public int StallAtCures = -1;
         /// <summary>Play Red Tape that only costs Reputation (to thin the deck) when Reputation is comfortably high.</summary>
         public bool PlayReputationRedTape = true;
+        /// <summary>Chance the bot spots a document fault on the intake slip (it then refers out).</summary>
+        public double IntakeAccuracy = 0.95;
+        /// <summary>Chance the bot wrongly refers out a Walk-In whose documents are genuine.</summary>
+        public double IntakeFalseAlarm = 0.02;
     }
 
     /// <summary>
@@ -70,6 +74,7 @@ namespace ChiefComplaint.Sim.Bots
         public GameAction Choose(Game game, List<GameAction> legal)
         {
             if (game.Phase == Phase.StaffRoom) return purchases.Choose(game, legal, rng);
+            if (game.Phase == Phase.IntakeStamp) return ChooseStamp(game, legal);
 
             GameAction best = null;
             double bestScore = 0;
@@ -80,6 +85,15 @@ namespace ChiefComplaint.Sim.Bots
             }
             if (best != null) return best;
             return game.Phase == Phase.TeamAssessment ? GameAction.SkipTeamAssess : GameAction.EndShift;
+        }
+
+        /// <summary>The bot can't read the slip, so it spots a fault with <see cref="GreedyOptions.IntakeAccuracy"/>.</summary>
+        private GameAction ChooseStamp(Game game, List<GameAction> legal)
+        {
+            Patient p = game.PendingIntake;
+            bool refer = p != null && (p.DocumentFault ? rng.NextDouble() < options.IntakeAccuracy : rng.NextDouble() < options.IntakeFalseAlarm);
+            ActionKind kind = refer ? ActionKind.StampRefer : ActionKind.StampAdmit;
+            return legal.First(a => a.Kind == kind);
         }
 
         // ---------------------------------------------------------------------

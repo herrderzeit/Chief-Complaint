@@ -58,6 +58,31 @@ namespace ChiefComplaint.Core
         /// <summary>Raised whenever <see cref="CurrentPhase"/> changes.</summary>
         public event System.Action<GamePhase> OnPhaseChanged;
 
+        /// <summary>
+        /// Raised at End Shift once the staff room has opened, with the patients discharged and the intake audit.
+        /// The report instance is reused every shift: read it in the handler, don't keep it.
+        /// </summary>
+        public event System.Action<ShiftReport> OnShiftReportReady;
+
+        private readonly ShiftReport shiftReport = new ShiftReport();
+
+        /// <summary>The report for the most recent End Shift.</summary>
+        public ShiftReport LastShiftReport => shiftReport;
+
+        /// <summary>True while End Shift is resolving surgeries, so discharges go into the shift report.</summary>
+        public bool IsResolvingShiftEnd => resolvingShiftEnd;
+
+        /// <summary>
+        /// Adds a discharge to the shift report. Returns <c>true</c> when it was recorded (End Shift is resolving),
+        /// in which case the report dialog shows it and the caller should skip its floating popups.
+        /// </summary>
+        public bool RecordDischarge(in DischargeRecord record)
+        {
+            if (!resolvingShiftEnd) return false;
+            shiftReport.Add(record);
+            return true;
+        }
+
         [Header("Economy Stats")]
         /// <summary>Action Points restored to the player at the start of every shift.</summary>
         public int baseAP = 3;
@@ -120,7 +145,8 @@ namespace ChiefComplaint.Core
         public GamePhase CurrentPhase { get; private set; } = GamePhase.Shift;
 
         /// <summary><c>true</c> when the board (cards and patients) may be interacted with.</summary>
-        public bool CanInteract => CurrentPhase == GamePhase.Shift && !ChoicePrompt.IsOpen && !PatientPicker.IsPicking;
+        public bool CanInteract => CurrentPhase == GamePhase.Shift && !ChoicePrompt.IsOpen && !PatientPicker.IsPicking
+            && !ChiefComplaint.Intake.IntakeManager.IsAwaitingStamp;
 
         private bool isGameOver = false;
 
@@ -270,11 +296,14 @@ namespace ChiefComplaint.Core
         public void EnterStaffRoom()
         {
             if (CurrentPhase != GamePhase.Shift) return;
+            // A patient's documents must be stamped before the shift can end.
+            if (ChiefComplaint.Intake.IntakeManager.IsAwaitingStamp) return;
 
             // Ending the shift abandons any pending patient pick.
             PatientPicker.Cancel();
 
             // Patients finish their surgeries: discharges pay out before the staff room opens.
+            shiftReport.Begin(currentShift);
             resolvingShiftEnd = true;
             if (boardManager != null) boardManager.ResolveSurgeries();
             resolvingShiftEnd = false;
@@ -291,6 +320,9 @@ namespace ChiefComplaint.Core
             SetPhase(GamePhase.StaffRoom);
             if (DeckManager.Instance != null) DeckManager.Instance.DiscardHand();
             if (staffRoomManager != null) staffRoomManager.OpenStaffRoom();
+
+            // Raised last so the report dialog opens on top of the staff room, after the intake audit has run.
+            OnShiftReportReady?.Invoke(shiftReport);
         }
 
         private void SetPhase(GamePhase phase)

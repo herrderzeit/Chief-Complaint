@@ -14,6 +14,10 @@ namespace ChiefComplaint.Sim.Engine
         /// <summary>Press End Shift.</summary>
         EndShift,
 
+        // Intake slip (after a Walk-In takes their first Ward bed)
+        StampAdmit,
+        StampRefer,
+
         // Team Assessment pick (after the first Doctor + Nurse pair of a shift)
         TeamAssess,
         SkipTeamAssess,
@@ -48,6 +52,8 @@ namespace ChiefComplaint.Sim.Engine
             ActionKind.PlayCard => $"Play {Card.Name}{(Option >= 0 ? (Option == 0 ? " [A]" : " [B]") : "")}{(Patient != null ? " on " + Patient : "")}",
             ActionKind.Treat => $"Treat {Patient} in {Department} with {(Page ? "page (" + Cost + " AP)" : Card.Name)}",
             ActionKind.TeamAssess => $"Team Assessment on {Patient}",
+            ActionKind.StampAdmit => $"Stamp ADMIT {Patient}",
+            ActionKind.StampRefer => $"Stamp REFER OUT {Patient}",
             ActionKind.Buy => $"Buy {Card.Name} for {Cost}",
             ActionKind.Upgrade => $"Upgrade {Card.Name} -> {Card.Upgrade?.Name} for {Cost}",
             _ => Kind.ToString()

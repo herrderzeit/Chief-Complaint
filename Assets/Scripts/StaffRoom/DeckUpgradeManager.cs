@@ -61,7 +61,8 @@ namespace ChiefComplaint.StaffRoom
 
         private void OnEnable()
         {
-            SwitchTab(0);
+            // The staff room opens on Upgrades (the first tab, left of Market).
+            SwitchTab((int)StaffRoomTab.Upgrades);
             HidePreview();
             if (GameManager.Instance != null)
             {

@@ -54,6 +54,7 @@ namespace ChiefComplaint.Sim.Data
             UnityDoc deckManager = FindComponent(scene, "DeckManager");
             UnityDoc staffRoomManager = FindComponent(scene, "StaffRoomManager");
             UnityDoc boardView = FindComponent(scene, "BoardView");
+            UnityDoc intakeManager = FindComponent(scene, "IntakeManager");
 
             GameConfig c = data.Config;
             if (gameManager != null)
@@ -131,6 +132,26 @@ namespace ChiefComplaint.Sim.Data
                 if (departments != 4)
                     data.Warnings.Add($"Scene has {departments} department slots; the simulator models one department per specialty (4).");
             }
+
+            // IntakeManager: the intake check runs only when the scene has one; its numbers come from IntakeRules.
+            c.IntakeEnabled = intakeManager != null;
+            UnityRef rulesRef = intakeManager != null ? intakeManager.GetRef("rules") : default;
+            if (intakeManager != null && !rulesRef.IsNull && rulesRef.Guid.Length > 0)
+            {
+                UnityDoc rules = MainDoc(DocsFor(rulesRef.Guid));
+                if (rules != null)
+                {
+                    c.IntakeFaultChanceStart = rules.GetFloat("faultChanceStart", c.IntakeFaultChanceStart);
+                    c.IntakeFaultChancePerShift = rules.GetFloat("faultChancePerShift", c.IntakeFaultChancePerShift);
+                    c.IntakeFaultChanceCap = rules.GetFloat("faultChanceCap", c.IntakeFaultChanceCap);
+                    c.IntakeGenuineReferralPenalty = rules.GetInt("genuineReferralPenalty", c.IntakeGenuineReferralPenalty);
+                    c.IntakeRedTapePerFaultyAdmission = rules.GetInt("redTapePerFaultyAdmission", c.IntakeRedTapePerFaultyAdmission);
+                    c.IntakeCoverValidWeight = rules.GetInt("coverValidWeight", c.IntakeCoverValidWeight);
+                    c.IntakeCoverExpiredWeight = rules.GetInt("coverExpiredWeight", c.IntakeCoverExpiredWeight);
+                    c.IntakeCoverNoneWeight = rules.GetInt("coverNoneWeight", c.IntakeCoverNoneWeight);
+                }
+            }
+            else if (intakeManager != null) data.Warnings.Add("IntakeManager has no rules asset; using code defaults.");
 
             // Load every action card asset too, so upgrade targets and patient card references resolve.
             foreach (var kv in pathByGuid)

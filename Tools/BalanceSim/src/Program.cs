@@ -27,7 +27,7 @@ Options:
   --runs <n>         Runs per bot (default 2000; trace ignores it)
   --focus-runs <n>   Runs per purchase group in the focus experiment (default: --runs / 2, 0 to skip)
   --seed <n>         Base seed (default 1). Run i uses seed + i, so results are reproducible
-  --bot <name>       random | nobuy | randombuy | smart | stall   (default smart)
+  --bot <name>       random | nobuy | randombuy | smart | stall | admitall   (default smart)
   --set k=v          Override a config value, e.g. --set walkInFundingReward=3 (repeatable)
   --cards <file>     Card overrides from a JSON file, for balance prototypes (see Data/CardOverrides.cs)
   --project <path>   Unity project root (default: found by walking up from the current folder)
@@ -39,7 +39,8 @@ Options:
             ["nobuy"] = "greedy heuristic player that never spends Funding",
             ["randombuy"] = "greedy player, buys random affordable items",
             ["smart"] = "greedy player with a sensible shopping list (AP engine, diagnosis tier, treatment tier when needed, Rep when low)",
-            ["stall"] = "smart player that stops completing cures after 2, to keep the run on Walk-Ins (escalation exploit test)"
+            ["stall"] = "smart player that stops completing cures after 2, to keep the run on Walk-Ins (escalation exploit test)",
+            ["admitall"] = "smart player that stamps ADMIT on every intake slip without checking (is the check worth doing?)"
         };
 
         public static int Main(string[] args)
@@ -161,6 +162,7 @@ Options:
             "randombuy" => sd => new GreedyBot(sd, new RandomPurchases(), name: "randombuy"),
             "smart" => sd => new GreedyBot(sd, new HeuristicPurchases(), name: "smart"),
             "stall" => sd => new GreedyBot(sd, new HeuristicPurchases(), new GreedyOptions { StallAtCures = 2 }, name: "stall"),
+            "admitall" => sd => new GreedyBot(sd, new HeuristicPurchases(), new GreedyOptions { IntakeAccuracy = 0, IntakeFalseAlarm = 0 }, name: "admitall"),
             _ => throw new ArgumentException($"Unknown bot '{name}'. Known: {string.Join(", ", BotDescriptions.Keys)}")
         };
 

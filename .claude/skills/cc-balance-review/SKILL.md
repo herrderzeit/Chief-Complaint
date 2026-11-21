@@ -17,7 +17,7 @@ If the user named an area (for example "Red Tape cards" or "Trauma Flight patien
 ## Step 0: Baseline (do this yourself, first)
 
 1. Load `unity:unity-cli` for the current command syntax. Run `unity status`. If the Editor is "ready", prefer `unity command` for reading assets (`asset find`, `component get_fields`). If no Editor is reachable, read the `.asset` YAML directly and say so in the report.
-2. Run the existing EditMode tests (`unity command test run --mode EditMode`). Record the totals. Any failing test is reported first, because it may mean a balance assumption is already broken.
+2. Run the existing EditMode tests (`unity command test run --mode editor`, the default). Record the totals. Any failing test is reported first, because it may mean a balance assumption is already broken.
 3. Note the current branch and `git log --oneline -5` so the report states what version was reviewed.
 
 ## Step 1: Fan out to the personas (in parallel, read-only)

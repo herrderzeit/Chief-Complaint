@@ -43,6 +43,9 @@ namespace ChiefComplaint.Cards.Views
         /// </summary>
         public bool isInSurgery = false;
 
+        /// <summary>The documents this patient brought to the Ward (created at their first bed), or <c>null</c>.</summary>
+        [System.NonSerialized] public ChiefComplaint.Intake.IntakeForm intakeForm;
+
         /// <summary><c>true</c> when the patient is in surgery with every symptom treated, waiting to be discharged at End Shift.</summary>
         public bool isAwaitingDischarge => isInSurgery && assignedSymptoms.Count == 0;
 
@@ -116,6 +119,7 @@ namespace ChiefComplaint.Cards.Views
             assignedTiers = tiers;
             diagnosedCount = 0;
             isInSurgery = false;
+            intakeForm = null;
 
             // Sort symptoms mechanically so lower tiers must be diagnosed first.
             // Simple bubble sort is fine for 1-4 items.
@@ -665,15 +669,18 @@ namespace ChiefComplaint.Cards.Views
             if (GameManager.Instance != null)
             {
                 int modifier = 0;
+                DischargeRating rating = DischargeRating.Standard;
 
                 if (currentStability >= (maxStability / 2f))
                 {
                     modifier = 1;
+                    rating = DischargeRating.FastStabilisation;
                     GameLog.Info("Bonus awarded for fast stabilisation!");
                 }
                 else if (currentStability <= BarelyStableThreshold)
                 {
                     modifier = -1;
+                    rating = DischargeRating.BarelyStable;
                     GameLog.Warn("Reward reduced for discharging a barely-stable patient.");
                 }
 
@@ -683,9 +690,20 @@ namespace ChiefComplaint.Cards.Views
 
                 int fundingReward = GameManager.Instance.GetFundingReward(patientData.escalationPhase);
                 int fundingGained = Mathf.Max(0, fundingReward + modifier);
+                // Expired or missing health cover: the claim is rejected, so the cure pays no Funding.
+                bool claimRejected = intakeForm != null && !intakeForm.CoverPays(GameManager.Instance.CurrentShift);
+                if (claimRejected) fundingGained = 0;
                 GameManager.Instance.AddFunding(fundingGained);
-                GameFeedback.ShowAt($"{patientData.patientName} cured!", transform.position, GameFeedback.RewardColour);
-                GameFeedback.ShowAt($"+{fundingGained} Funding  +{repGained} Rep", transform.position, GameFeedback.RewardColour);
+
+                // At End Shift the cure goes into the shift report dialog instead of floating popups.
+                var record = new DischargeRecord(patientData.patientName, patientData.chiefComplaint, patientData.escalationPhase,
+                    repGained, fundingGained, rating, claimRejected, currentStability, maxStability);
+                if (!GameManager.Instance.RecordDischarge(record))
+                {
+                    if (claimRejected) GameFeedback.WarnAt("Claim rejected: no valid health cover", transform.position);
+                    GameFeedback.ShowAt($"{patientData.patientName} cured!", transform.position, GameFeedback.RewardColour);
+                    GameFeedback.ShowAt($"+{fundingGained} Funding  +{repGained} Rep", transform.position, GameFeedback.RewardColour);
+                }
             }
 
             if (PatientDeckManager.Instance != null)
@@ -693,6 +711,17 @@ namespace ChiefComplaint.Cards.Views
                 PatientDeckManager.Instance.PatientSuccessfullyCured(patientData);
             }
 
+            OnRemoved?.Invoke(this);
+            if (BoardView.Instance != null) BoardView.Instance.ReleasePatientCard(this);
+            else DestroyCard();
+        }
+
+        /// <summary>Sends the patient to another service from their Ward bed without treatment (no rewards). Used by the intake check.</summary>
+        public void Refer()
+        {
+            if (isRemoved) return;
+            isRemoved = true;
+            GameLog.Info($"{patientData.patientName} was referred out.");
             OnRemoved?.Invoke(this);
             if (BoardView.Instance != null) BoardView.Instance.ReleasePatientCard(this);
             else DestroyCard();

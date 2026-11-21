@@ -13,6 +13,9 @@ namespace ChiefComplaint.Sim.Engine
         Department
     }
 
+    /// <summary>Mirrors <c>ChiefComplaint.Intake.HealthCover</c>.</summary>
+    public enum HealthCover { Valid, Expired, None }
+
     public sealed class Symptom
     {
         public SymptomDef Def;
@@ -42,6 +45,16 @@ namespace ChiefComplaint.Sim.Engine
         /// <summary>Number of symptoms at arrival, for reporting.</summary>
         public int InitialSymptomCount;
         public int InitialMaxTier;
+
+        // Intake check (IntakeForm). HasIntakeForm is false until the patient takes their first Ward bed.
+        public bool HasIntakeForm;
+        public bool DocumentFault;
+        public HealthCover Cover;
+        public int CoverValidUntilShift;
+        public bool AdmittedWithFault;
+
+        /// <summary>Mirrors <c>IntakeForm.CoverPays</c>; a patient without a form always pays.</summary>
+        public bool CoverPays(int shift) => !HasIntakeForm || (Cover == HealthCover.Valid && CoverValidUntilShift >= shift);
 
         public bool IsFullyDiagnosed => DiagnosedCount >= Symptoms.Count;
         public bool IsAwaitingDischarge => InSurgery && Symptoms.Count == 0;

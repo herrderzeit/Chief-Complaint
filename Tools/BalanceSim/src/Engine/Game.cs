@@ -5,7 +5,8 @@ using ChiefComplaint.Sim.Data;
 
 namespace ChiefComplaint.Sim.Engine
 {
-    public enum Phase { Shift, TeamAssessment, StaffRoom, Won, Lost }
+    /// <summary>IntakeStamp: a Walk-In's documents wait for ADMIT or REFER OUT (IntakeManager.IsAwaitingStamp).</summary>
+    public enum Phase { Shift, TeamAssessment, IntakeStamp, StaffRoom, Won, Lost }
 
     /// <summary>
     /// The rules of one run, with no Unity dependency. Each method notes the Unity code it mirrors, so a
@@ -51,6 +52,16 @@ namespace ChiefComplaint.Sim.Engine
         private int bestDoctorTier, bestNurseTier;
         private bool synergyUsedThisShift;
         public int PendingTeamAssessmentTier { get; private set; }
+
+        // Intake check (IntakeManager)
+        /// <summary>The Walk-In whose documents wait for a stamp while <see cref="Phase"/> is IntakeStamp.</summary>
+        public Patient PendingIntake { get; private set; }
+        private int faultyAdmissionsThisShift;
+        public int IntakeReferrals { get; private set; }
+        public int IntakeGenuineReferrals { get; private set; }
+        public int IntakeFaultyAdmissions { get; private set; }
+        public int IntakeFaultsCaught { get; private set; }
+        public int ClaimsRejected { get; private set; }
 
         // Staff room (StaffRoomManager)
         // Supply room (StaffRoomManager / SupplyRoom): one entry per Data.SupplyPiles pile.
@@ -130,6 +141,10 @@ namespace ChiefComplaint.Sim.Engine
                         if (p.CanTeamAssess(PendingTeamAssessmentTier))
                             actions.Add(new GameAction { Kind = ActionKind.TeamAssess, Patient = p });
                     actions.Add(GameAction.SkipTeamAssess);
+                    break;
+                case Phase.IntakeStamp:
+                    actions.Add(new GameAction { Kind = ActionKind.StampAdmit, Patient = PendingIntake });
+                    actions.Add(new GameAction { Kind = ActionKind.StampRefer, Patient = PendingIntake });
                     break;
                 case Phase.StaffRoom: AddStaffRoomActions(actions); break;
             }
@@ -246,6 +261,8 @@ namespace ChiefComplaint.Sim.Engine
                 case ActionKind.EndShift: EndShift(); break;
                 case ActionKind.TeamAssess: ResolveTeamAssessment(action.Patient); break;
                 case ActionKind.SkipTeamAssess: PendingTeamAssessmentTier = 0; Phase = Phase.Shift; break;
+                case ActionKind.StampAdmit: StampAdmit(); break;
+                case ActionKind.StampRefer: StampRefer(); break;
                 case ActionKind.Buy: Buy(action.MarketSlot); break;
                 case ActionKind.Upgrade: UpgradeCard(action.Card); break;
                 case ActionKind.LeaveStaffRoom: LeaveStaffRoom(); break;
@@ -266,6 +283,67 @@ namespace ChiefComplaint.Sim.Engine
         {
             if (Phase != Phase.Shift || p.Removed || p.Location != Location.Triage || WardBedsFree <= 0) return;
             p.Location = Location.Ward;
+            if (Config.IntakeEnabled && !p.HasIntakeForm) OpenIntake(p);
+        }
+
+        // =====================================================================
+        // Intake check (IntakeManager, IntakeFormGenerator)
+        // =====================================================================
+
+        /// <summary>Mirrors <c>IntakeManager.HandleFirstAdmission</c>: emergencies are waved through, Walk-Ins wait for a stamp.</summary>
+        private void OpenIntake(Patient p)
+        {
+            p.HasIntakeForm = true;
+            int total = Config.IntakeCoverValidWeight + Config.IntakeCoverExpiredWeight + Config.IntakeCoverNoneWeight;
+            int roll = total > 0 ? rng.Next(total) : 0;
+            if (total <= 0 || roll < Config.IntakeCoverValidWeight)
+            {
+                p.Cover = HealthCover.Valid;
+                p.CoverValidUntilShift = Shift + 2 + rng.Next(0, 8);
+            }
+            else if (roll < Config.IntakeCoverValidWeight + Config.IntakeCoverExpiredWeight)
+            {
+                p.Cover = HealthCover.Expired;
+                p.CoverValidUntilShift = Shift - 1 - rng.Next(0, 3);
+            }
+            else p.Cover = HealthCover.None;
+
+            if (p.Def.Phase != EscalationType.WalkIn) return;
+            p.DocumentFault = rng.NextDouble() < Config.IntakeFaultChance(Shift);
+            PendingIntake = p;
+            Phase = Phase.IntakeStamp;
+        }
+
+        private void StampAdmit()
+        {
+            Patient p = PendingIntake;
+            if (Phase != Phase.IntakeStamp || p == null) return;
+            PendingIntake = null;
+            Phase = Phase.Shift;
+            if (p.DocumentFault)
+            {
+                p.AdmittedWithFault = true;
+                faultyAdmissionsThisShift++;
+                IntakeFaultyAdmissions++;
+            }
+        }
+
+        /// <summary>Mirrors <c>IntakeManager.Refer</c> and <c>PatientCardView.Refer</c>.</summary>
+        private void StampRefer()
+        {
+            Patient p = PendingIntake;
+            if (Phase != Phase.IntakeStamp || p == null) return;
+            PendingIntake = null;
+            Phase = Phase.Shift;
+            IntakeReferrals++;
+            if (p.DocumentFault) IntakeFaultsCaught++;
+            else
+            {
+                IntakeGenuineReferrals++;
+                if (Config.IntakeGenuineReferralPenalty > 0) SpendReputation(Config.IntakeGenuineReferralPenalty, "intake-referral");
+            }
+            p.Removed = true;
+            Patients.Remove(p);
         }
 
         /// <summary>Mirrors <c>DraggableCard.OnMouseUp</c>. Returns true when the card was consumed.</summary>
@@ -362,6 +440,10 @@ namespace ChiefComplaint.Sim.Engine
             }
 
             Phase = Phase.StaffRoom;
+            // IntakeManager.HandlePhaseChanged: the audit turns faulty admissions into Red Tape.
+            int redTape = faultyAdmissionsThisShift * Config.IntakeRedTapePerFaultyAdmission;
+            faultyAdmissionsThisShift = 0;
+            for (int i = 0; i < redTape; i++) SpawnRandomRedTape(false);
             DiscardHand();
             Restock();
         }
@@ -580,6 +662,8 @@ namespace ChiefComplaint.Sim.Engine
 
             int rep = Math.Max(0, Math.Min(p.Def.ReputationReward, Config.CureReputationCap) + modifier);
             int funding = Math.Max(0, Config.FundingRewardFor(p.Def.Phase) + modifier);
+            // Expired or missing health cover: the claim is rejected (PatientCardView.DischargePatient).
+            if (!p.CoverPays(Shift)) { funding = 0; ClaimsRejected++; }
             AddReputation(rep, "cure");
             AddFunding(funding, "cure");
             observer?.OnPatientCured(this, p, rep, funding);

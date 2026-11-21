@@ -44,7 +44,7 @@ If a role reports it needs something from another role, such as a new event or f
 1. Read every diff. Look for overlapping edits, hand-edited scene or prefab YAML (not allowed while the Editor is connected) and missing `.meta` files.
 2. Recompile, run all EditMode tests, and run PlayMode tests if any were added.
 3. Balance: if the feature touches AP, Reputation, Funding, stability or escalation, run `dotnet run --project Tools/BalanceSim -c Release -- report --runs 2000` before and after, and report the change in win rates. For a big shift, suggest `/cc-balance-review`.
-4. Play-mode check: drive the feature with `unity command script eval` (as in earlier play-mode checks) on the main path and at least one edge case. Capture the game view, then exit play mode.
+4. Play-mode check: drive the feature with `unity command script eval --file <path>` (as in earlier play-mode checks; `script eval_file` no longer exists) on the main path and at least one edge case. Capture the game view, then exit play mode.
 5. Ask the user before saving the scene if it may hold their own unsaved edits.
 6. Add a **Result** section to the hand-off.
 

@@ -222,8 +222,11 @@ namespace ChiefComplaint.Cards.Interaction
 
                         if (hit.CompareTag("WardSlot"))
                         {
+                            bool firstBed = patientView.assignedWardSlot == null;
                             patientView.assignedWardSlot = hit.transform;
                             patientView.ClearGhost();
+                            // The intake check runs once the patient is already in their first bed.
+                            if (firstBed) AdmissionGate.NotifyFirstAdmission(patientView);
                         }
                         else
                         {

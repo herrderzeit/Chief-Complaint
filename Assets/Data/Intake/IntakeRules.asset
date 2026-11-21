@@ -1,0 +1,33 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6d4ec9a600051a94dac7dcf7cd464d36, type: 3}
+  m_Name: IntakeRules
+  m_EditorClassIdentifier: GameScripts::ChiefComplaint.Intake.IntakeRulesSO
+  faultChanceStart: 0.2
+  faultChancePerShift: 0.01
+  faultChanceCap: 0.3
+  genuineReferralPenalty: 2
+  redTapePerFaultyAdmission: 1
+  coverValidWeight: 80
+  coverExpiredWeight: 10
+  coverNoneWeight: 10
+  decoyComplaints:
+  - Toothache
+  - Nosebleed
+  - Itchy Eyes
+  - Stiff Neck
+  - Sore Shoulder
+  - Dog Bite
+  - Bee Sting
+  - Ingrown Toenail
+  - Painful Urination
+  - Hip Pain
