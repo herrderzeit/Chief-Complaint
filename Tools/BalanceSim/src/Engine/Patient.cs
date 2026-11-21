@@ -32,6 +32,8 @@ namespace ChiefComplaint.Sim.Engine
         /// <summary>Sorted by tier ascending at spawn, so diagnosis reveals the lowest tiers first.</summary>
         public List<Symptom> Symptoms = new List<Symptom>();
         public int DiagnosedCount;
+        /// <summary>The paramedic handover rolled on arrival (mirrors <c>PatientCardView.Handover</c>).</summary>
+        public HandoverKind Handover;
         public int Stability;
         public int MaxStability;
         public int DecayRate;

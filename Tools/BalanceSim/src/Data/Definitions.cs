@@ -14,6 +14,9 @@ namespace ChiefComplaint.Sim.Data
 
     public enum EscalationType { WalkIn, Ambulance, TraumaFlight }
 
+    /// <summary>Mirrors <c>ChiefComplaint.Cards.Data.HandoverKind</c>.</summary>
+    public enum HandoverKind { None, Rushed, Full }
+
     public enum TriggerCondition { None, OnSpawn, OnDeath, OnDiagnosed, OnCured, OnTurnEnd }
 
     public enum TriggerEffect { None, GainAP, LoseAP, GainReputation, LoseReputation, DrawCard, DiscardCard, ChangeStability, AddCardToDiscard, AddCardToHand }
@@ -212,7 +215,6 @@ namespace ChiefComplaint.Sim.Data
         public int StartingStability = 10;
         public int DecayPerTurn = 1;
         public int ReputationReward = 2;
-        public bool ArrivesWithHandover;   // paramedic handover: primary symptom arrives diagnosed
         public List<PatientTriggerDef> Triggers = new List<PatientTriggerDef>();
 
         /// <summary>Mirrors <c>PatientCardSO.HasOwnDeathPenalty</c>: an OnDeath Reputation trigger replaces the flat death penalty.</summary>

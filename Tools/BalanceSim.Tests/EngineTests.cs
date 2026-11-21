@@ -215,6 +215,8 @@ namespace ChiefComplaint.Sim.Tests
         {
             var data = Content(new[] { Diagnose(3) }, Patient(EscalationType.Ambulance, triage: triage));
             data.Config.BaseAP = 5;
+            // No paramedic handover, so the single symptom arrives hidden whatever the seed rolls.
+            data.Config.HandoverAmbulanceFullWeight = data.Config.HandoverAmbulanceRushedWeight = 0;
             var g = Start(data);
             Patient p = g.Patients.Single();
             Assert.Equal(tier, p.Symptoms.Single().Tier);

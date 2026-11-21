@@ -64,6 +64,14 @@ namespace ChiefComplaint.Sim.Data
         public int IntakeCoverExpiredWeight = 10;
         public int IntakeCoverNoneWeight = 10;
 
+        // PatientDeckManager / HandoverRulesSO: relative weights of a full, rushed or no paramedic handover
+        public int HandoverAmbulanceFullWeight = 7;
+        public int HandoverAmbulanceRushedWeight = 20;
+        public int HandoverAmbulanceNoneWeight = 73;
+        public int HandoverTraumaFlightFullWeight = 65;
+        public int HandoverTraumaFlightRushedWeight = 20;
+        public int HandoverTraumaFlightNoneWeight = 15;
+
         /// <summary>Mirrors <c>IntakeRulesSO.FaultChance</c>.</summary>
         public float IntakeFaultChance(int shift) =>
             Math.Min(IntakeFaultChanceCap, IntakeFaultChanceStart + IntakeFaultChancePerShift * Math.Max(0, shift - 1));

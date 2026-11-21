@@ -3731,6 +3731,7 @@ MonoBehaviour:
   traumaFlightCureThreshold: 8
   ambulanceShiftThreshold: 5
   traumaFlightShiftThreshold: 10
+  handoverRules: {fileID: 11400000, guid: 3a13994d024690d47aaab5810e7b2673, type: 2}
 --- !u!1 &603602263
 GameObject:
   m_ObjectHideFlags: 0

@@ -794,9 +794,20 @@ namespace ChiefComplaint.Sim.Engine
                 for (int j = 0; j < p.Symptoms.Count - i - 1; j++)
                     if (p.Symptoms[j].Tier > p.Symptoms[j + 1].Tier)
                         (p.Symptoms[j], p.Symptoms[j + 1]) = (p.Symptoms[j + 1], p.Symptoms[j]);
-            // Paramedic handover: the primary (highest-tier) symptom arrives diagnosed, moved to the front.
-            if (def.ArrivesWithHandover && p.Symptoms.Count > 0)
+            // Paramedic handover, rolled on arrival (mirrors HandoverRulesSO / PatientCardView.InitialiseCard).
+            p.Handover = RollHandover(def.Phase);
+            if (p.Handover == HandoverKind.Rushed)
             {
+                // Rushed: only the minor (lower-tier) symptoms arrive diagnosed; never the primary.
+                int primaryTier = p.Symptoms.Count == 0 ? 0 : p.Symptoms[p.Symptoms.Count - 1].Tier;
+                int shown = 0;
+                while (shown < p.Symptoms.Count && p.Symptoms[shown].Tier < primaryTier) shown++;
+                p.DiagnosedCount = shown;
+                if (shown == 0) p.Handover = HandoverKind.None; // nothing minor to pass on: no handover
+            }
+            else if (p.Handover == HandoverKind.Full && p.Symptoms.Count > 0)
+            {
+                // Full: the primary (highest-tier) symptom arrives diagnosed, moved to the front.
                 var primary = p.Symptoms[p.Symptoms.Count - 1];
                 p.Symptoms.RemoveAt(p.Symptoms.Count - 1);
                 p.Symptoms.Insert(0, primary);
@@ -808,6 +819,27 @@ namespace ChiefComplaint.Sim.Engine
             Patients.Add(p);
             observer?.OnPatientArrived(this, p);
             ExecuteTriggers(p, TriggerCondition.OnSpawn);
+        }
+
+        /// <summary>Mirrors <c>HandoverRulesSO.Roll</c> / <c>Handover.Pick</c>: Walk-Ins never get a handover.</summary>
+        private HandoverKind RollHandover(EscalationType phase)
+        {
+            int full, rushed, none;
+            switch (phase)
+            {
+                case EscalationType.Ambulance:
+                    full = Config.HandoverAmbulanceFullWeight; rushed = Config.HandoverAmbulanceRushedWeight; none = Config.HandoverAmbulanceNoneWeight; break;
+                case EscalationType.TraumaFlight:
+                    full = Config.HandoverTraumaFlightFullWeight; rushed = Config.HandoverTraumaFlightRushedWeight; none = Config.HandoverTraumaFlightNoneWeight; break;
+                default:
+                    return HandoverKind.None;
+            }
+            full = Math.Max(0, full); rushed = Math.Max(0, rushed); none = Math.Max(0, none);
+            int total = full + rushed + none;
+            if (total <= 0) return HandoverKind.None;
+            int roll = rng.Next(total);
+            if (roll < full) return HandoverKind.Full;
+            return roll < full + rushed ? HandoverKind.Rushed : HandoverKind.None;
         }
 
         private List<Symptom> GenerateSymptoms(PatientDef patient)

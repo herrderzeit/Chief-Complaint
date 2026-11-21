@@ -163,7 +163,8 @@ namespace ChiefComplaint.Board
             view.OnRemoved += HandlePatientRemoved;
             view.OnStabilityChanged += HandleStabilityChanged;
 
-            view.InitialiseCard(randomPatient, drawnSymptoms, drawnTiers, null); // Prefab logic handled in BoardView
+            HandoverKind handover = PatientDeckManager.Instance.RollHandover(randomPatient);
+            view.InitialiseCard(randomPatient, drawnSymptoms, drawnTiers, null, handover); // Prefab logic handled in BoardView
 
             // A new arrival may already be critical, so refresh the Code Blue count straight away.
             NotifyCodeBlueStatus();

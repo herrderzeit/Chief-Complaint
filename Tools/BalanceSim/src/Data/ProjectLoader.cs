@@ -82,6 +82,19 @@ namespace ChiefComplaint.Sim.Data
                 c.AmbulanceShiftThreshold = patientDeck.GetInt("ambulanceShiftThreshold", c.AmbulanceShiftThreshold);
                 c.TraumaFlightShiftThreshold = patientDeck.GetInt("traumaFlightShiftThreshold", c.TraumaFlightShiftThreshold);
                 c.TraumaFlightCureThreshold = patientDeck.GetInt("traumaFlightCureThreshold", c.TraumaFlightCureThreshold);
+                // Paramedic handover odds come from the HandoverRules asset (code defaults if unassigned).
+                UnityRef handoverRef = patientDeck.GetRef("handoverRules");
+                UnityDoc handover = !handoverRef.IsNull && handoverRef.Guid.Length > 0 ? MainDoc(DocsFor(handoverRef.Guid)) : null;
+                if (handover != null)
+                {
+                    c.HandoverAmbulanceFullWeight = handover.GetInt("ambulanceFullWeight", c.HandoverAmbulanceFullWeight);
+                    c.HandoverAmbulanceRushedWeight = handover.GetInt("ambulanceRushedWeight", c.HandoverAmbulanceRushedWeight);
+                    c.HandoverAmbulanceNoneWeight = handover.GetInt("ambulanceNoneWeight", c.HandoverAmbulanceNoneWeight);
+                    c.HandoverTraumaFlightFullWeight = handover.GetInt("traumaFlightFullWeight", c.HandoverTraumaFlightFullWeight);
+                    c.HandoverTraumaFlightRushedWeight = handover.GetInt("traumaFlightRushedWeight", c.HandoverTraumaFlightRushedWeight);
+                    c.HandoverTraumaFlightNoneWeight = handover.GetInt("traumaFlightNoneWeight", c.HandoverTraumaFlightNoneWeight);
+                }
+                else data.Warnings.Add("PatientDeckManager has no handoverRules asset; using code defaults.");
                 data.WalkInPool = patientDeck.GetRefList("walkInPool").Select(LoadPatient).Where(p => p != null).ToList();
                 data.AmbulancePool = patientDeck.GetRefList("ambulancePool").Select(LoadPatient).Where(p => p != null).ToList();
                 data.TraumaFlightPool = patientDeck.GetRefList("traumaFlightPool").Select(LoadPatient).Where(p => p != null).ToList();
@@ -340,7 +353,6 @@ namespace ChiefComplaint.Sim.Data
                 Categories = doc.GetPackedIntList("incomingCategories").Take(3).Select(x => (SymptomCategory)x).ToList(),
                 Tags = doc.GetList("clinicalTags"),
                 StartingStability = doc.GetInt("startingStability", 10),
-                ArrivesWithHandover = doc.GetBool("arrivesWithHandover"),
                 DecayPerTurn = doc.GetInt("stabilityDecayPerTurn", 1),
                 ReputationReward = doc.GetInt("reputationReward", 2)
             };

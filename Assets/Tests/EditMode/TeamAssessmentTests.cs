@@ -39,7 +39,6 @@ namespace ChiefComplaint.Tests.EditMode
         {
             var patient = ScriptableObject.CreateInstance<PatientCardSO>();
             patient.startingStability = 10;
-            patient.arrivesWithHandover = handover;
             created.Add(patient);
             var symptoms = new List<SymptomCardSO>();
             for (int i = 0; i < tiers.Length; i++)
@@ -49,7 +48,7 @@ namespace ChiefComplaint.Tests.EditMode
                 created.Add(s);
                 symptoms.Add(s);
             }
-            view.InitialiseCard(patient, symptoms, new List<SymptomTier>(tiers), null);
+            view.InitialiseCard(patient, symptoms, new List<SymptomTier>(tiers), null, handover ? HandoverKind.Full : HandoverKind.None);
         }
 
         [TestCase(1, 1, 1)]

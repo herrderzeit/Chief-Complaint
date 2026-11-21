@@ -28,6 +28,9 @@ namespace ChiefComplaint.Cards.Views
         [Header("Runtime State")]
         public Transform assignedWardSlot;
         public int diagnosedCount = 0;
+
+        /// <summary>The paramedic handover this patient arrived with (always None for Walk-Ins).</summary>
+        public HandoverKind Handover { get; private set; }
         public int currentStability;
         public int maxStability;
         public int decayRate;
@@ -112,7 +115,9 @@ namespace ChiefComplaint.Cards.Views
         /// <param name="symptoms">The symptom cards assigned to this encounter.</param>
         /// <param name="tiers">Severity tiers corresponding 1-to-1 with <paramref name="symptoms"/>.</param>
         /// <param name="subCardPrefab">Prefab used to instantiate each <see cref="SymptomSubCardView"/>.</param>
-        public void InitialiseCard(PatientCardSO patient, List<SymptomCardSO> symptoms, List<SymptomTier> tiers, GameObject subCardPrefab)
+        /// <param name="handover">What the paramedics handed over (rolled by <see cref="PatientDeckManager.RollHandover"/>).</param>
+        public void InitialiseCard(PatientCardSO patient, List<SymptomCardSO> symptoms, List<SymptomTier> tiers, GameObject subCardPrefab,
+            HandoverKind handover = HandoverKind.None)
         {
             patientData = patient;
             assignedSymptoms = symptoms;
@@ -142,10 +147,19 @@ namespace ChiefComplaint.Cards.Views
                 }
             }
 
-            // Paramedic handover: the primary (highest-tier) symptom arrives already diagnosed.
-            // Moving it to the front keeps the remaining hidden symptoms sorted by tier.
-            if (patientData.arrivesWithHandover && assignedSymptoms.Count > 0)
+            // Paramedic handover, rolled on arrival (see HandoverRulesSO).
+            Handover = handover;
+            if (handover == HandoverKind.Rushed)
             {
+                // Rushed: only the minor symptoms were passed on. They already lead the sorted list, so no reordering.
+                diagnosedCount = ChiefComplaint.Cards.Data.Handover.RushedRevealCount(assignedTiers);
+                // Nothing minor to pass on (one symptom, or all one tier): it is no handover at all, so no label.
+                if (diagnosedCount == 0) Handover = HandoverKind.None;
+            }
+            else if (handover == HandoverKind.Full && assignedSymptoms.Count > 0)
+            {
+                // Full: the primary (highest-tier) symptom arrives already diagnosed.
+                // Moving it to the front keeps the remaining hidden symptoms sorted by tier.
                 int last = assignedSymptoms.Count - 1;
                 var primarySym = assignedSymptoms[last];
                 var primaryTier = assignedTiers[last];

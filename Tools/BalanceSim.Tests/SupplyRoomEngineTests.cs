@@ -25,6 +25,13 @@ namespace ChiefComplaint.Sim.Tests
             return data;
         }
 
+        private static void ForceAmbulanceHandover(GameData data, int full, int rushed, int none)
+        {
+            data.Config.HandoverAmbulanceFullWeight = full;
+            data.Config.HandoverAmbulanceRushedWeight = rushed;
+            data.Config.HandoverAmbulanceNoneWeight = none;
+        }
+
         private static GameAction BuyAction(Game g, int slot) => Find(g, ActionKind.Buy, a => a.MarketSlot == slot);
 
         // ------------------------------------------------------------------ supply room
@@ -172,8 +179,9 @@ namespace ChiefComplaint.Sim.Tests
         public void Handover_patient_spawns_with_primary_symptom_first_and_diagnosed()
         {
             PatientDef def = Patient(EscalationType.Ambulance, 2, 10, 1, SymptomCategory.Trauma, SymptomCategory.Internal);
-            def.ArrivesWithHandover = true;
-            var g = Start(Content(new CardDef[0], def));
+            var data = Content(new CardDef[0], def);
+            ForceAmbulanceHandover(data, full: 1, rushed: 0, none: 0);
+            var g = Start(data);
             Patient p = g.Patients.Single();
 
             Assert.Equal(2, p.Symptoms.Count);
@@ -189,7 +197,9 @@ namespace ChiefComplaint.Sim.Tests
         public void Patient_without_handover_spawns_sorted_lowest_tier_first_and_undiagnosed()
         {
             PatientDef def = Patient(EscalationType.Ambulance, 2, 10, 1, SymptomCategory.Trauma, SymptomCategory.Internal);
-            var g = Start(Content(new CardDef[0], def));
+            var data = Content(new CardDef[0], def);
+            ForceAmbulanceHandover(data, full: 0, rushed: 0, none: 1);
+            var g = Start(data);
             Patient p = g.Patients.Single();
 
             Assert.Equal(SymptomCategory.Internal, p.Symptoms[0].Category);
