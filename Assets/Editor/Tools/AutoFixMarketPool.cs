@@ -2,7 +2,7 @@ using UnityEngine;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using ChiefComplaint.Cards.Data;
-using ChiefComplaint.StaffRoom;
+using ChiefComplaint.ResearchDevelopment;
 
 namespace ChiefComplaint.Editor.Tools
 {
@@ -16,22 +16,22 @@ namespace ChiefComplaint.Editor.Tools
         [MenuItem("Chief Complaint/Data Tools/Add Missing Supply Piles")]
         public static void FixPool()
         {
-            var staffRoomManager = Object.FindAnyObjectByType<StaffRoomManager>();
-            if (staffRoomManager == null) return;
+            var researchDevelopmentManager = Object.FindAnyObjectByType<ResearchDevelopmentManager>();
+            if (researchDevelopmentManager == null) return;
 
-            Undo.RecordObject(staffRoomManager, "Add Missing Supply Piles");
+            Undo.RecordObject(researchDevelopmentManager, "Add Missing Supply Piles");
             int added = 0;
             string[] guids = AssetDatabase.FindAssets("t:ActionCardSO", new[] { "Assets/Data/Actions/Market" });
             foreach (string guid in guids)
             {
                 ActionCardSO card = AssetDatabase.LoadAssetAtPath<ActionCardSO>(AssetDatabase.GUIDToAssetPath(guid));
-                if (card == null || staffRoomManager.supplyPiles.Exists(p => p != null && p.card == card)) continue;
-                staffRoomManager.supplyPiles.Add(new SupplyPileConfig { card = card });
+                if (card == null || researchDevelopmentManager.supplyPiles.Exists(p => p != null && p.card == card)) continue;
+                researchDevelopmentManager.supplyPiles.Add(new SupplyPileConfig { card = card });
                 added++;
             }
-            EditorUtility.SetDirty(staffRoomManager);
-            EditorSceneManager.MarkSceneDirty(staffRoomManager.gameObject.scene);
-            Debug.Log($"Added {added} supply pile(s). Set each new pile's stage and stock on StaffRoomManager.");
+            EditorUtility.SetDirty(researchDevelopmentManager);
+            EditorSceneManager.MarkSceneDirty(researchDevelopmentManager.gameObject.scene);
+            Debug.Log($"Added {added} supply pile(s). Set each new pile's stage and stock on ResearchDevelopmentManager.");
         }
     }
 }

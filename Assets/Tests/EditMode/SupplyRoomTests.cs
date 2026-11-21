@@ -1,17 +1,17 @@
 using System.Collections.Generic;
 using ChiefComplaint.Cards.Data;
-using ChiefComplaint.StaffRoom;
+using ChiefComplaint.ResearchDevelopment;
 using NUnit.Framework;
 using UnityEngine;
 
 namespace ChiefComplaint.Tests
 {
     /// <summary>
-    /// Rules of the staff room's supply room (<see cref="SupplyRoom"/>): staged unlocks, restocking, the cart and committing purchases.
+    /// Rules of R&amp;D's supply room (<see cref="SupplyRoom"/>): staged unlocks, restocking, the cart and committing purchases.
     /// Pile layout used by every test: 0 = Walk-In (max 3), 1 = Walk-In (max 2), 2 = Ambulance (max 3), 3 = Trauma (max 2).
     /// </summary>
     [TestFixture]
-    [Category("StaffRoom")]
+    [Category("ResearchDevelopment")]
     public class SupplyRoomTests
     {
         private const int WalkInA = 0, WalkInB = 1, Ambulance = 2, Trauma = 3;
@@ -57,13 +57,13 @@ namespace ChiefComplaint.Tests
             Assert.AreEqual(4, _room.Piles.Count);
             foreach (var pile in _room.Piles)
             {
-                Assert.IsFalse(pile.Unlocked, $"{pile.Card.name} should be locked before the first staff room visit");
-                Assert.AreEqual(0, pile.Stock, $"{pile.Card.name} should hold no stock before the first staff room visit");
+                Assert.IsFalse(pile.Unlocked, $"{pile.Card.name} should be locked before the first R&D visit");
+                Assert.AreEqual(0, pile.Stock, $"{pile.Card.name} should hold no stock before the first R&D visit");
             }
         }
 
         [Test]
-        public void FirstStaffRoom_WalkInPilesUnlockFull_LaterStagesStayLocked()
+        public void FirstResearchDevelopment_WalkInPilesUnlockFull_LaterStagesStayLocked()
         {
             _room.Restock(EscalationType.WalkIn);
 

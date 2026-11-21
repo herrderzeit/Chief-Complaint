@@ -73,3 +73,20 @@ When the player presses End Shift, show a dialog listing the patients cured that
 
 ## Update 2026-11-22: Enter removed
 The report now closes only with the Continue button; the "(Enter)" hint and the Enter hotkey (`GameInput.StampAdmit`, now deleted) are gone.
+
+## Tests: report before staff room (cc-unity-qa-tester, 2026-11-22)
+- New file `Assets/Tests/EditMode/ShiftReportFlowTests.cs`, fixture `ShiftReportFlowTests`, category "ShiftReport", 11 tests. No production code changed.
+- Set-up: real `GameManager`, `BoardManager` and `StaffRoomManager` (empty supply piles, a plain inactive `staffRoomPanel`); staff room opens are counted through `StaffRoomManager.OnSupplyChanged`. The real `ShiftReportDialog` is used: EditMode doesn't run Awake/OnEnable, so the tests call them by reflection (builds the UI, subscribes to the test GameManager). TearDown calls OnDisable, destroys everything and clears the dialog's `instance` and `IsOpen` statics.
+- Covered:
+  - an empty report opens the staff room at once (dialog stays closed); with no dialog listening, a report with content still opens it at once;
+  - with a discharge, after `EnterStaffRoom` the phase is StaffRoom, the dialog is open and the panel is inactive (0 opens); `ShiftReportDialog.Hide()` closes it and opens the panel (1 open); the same through a handler calling `ShiftReportDialog.Show(report)`;
+  - `Hide()` twice and `ContinueToStaffRoom()` twice each open the staff room once; `ContinueToStaffRoom()` after the staff room opened by itself, during the Shift phase, or after `StartNewShift` (which closes the dialog) does nothing; the next shift's report holds the staff room back again;
+  - final shift (victory): GameOver, the dialog never opens, and `ContinueToStaffRoom()` / `Hide()` afterwards don't open the staff room.
+- Results (live Editor): new fixture 11/11; full EditMode suite 616/616 (605 + 11); no console errors.
+- Findings for the lead (not fixed):
+  - `ShiftReportDialog.Show` NREs when no dialog exists yet outside play mode: `Create` adds the component, but Awake (which sets `instance`) only runs in play mode, so `instance.Open` dereferences null. Its comment says it is usable from tests and editor scripts; that only holds in play mode.
+  - An exception from any `OnShiftReportReady` handler now aborts `EnterStaffRoom` before `ContinueToStaffRoom`, leaving the phase at StaffRoom with no panel and no way forward (before, the staff room had already opened). Worth a try/finally or opening the staff room on failure.
+  - `staffRoomPending` is never cleared on game over or `StartNewShift`; harmless today because every path back into the StaffRoom phase sets it again, but it relies on that.
+
+## Update 2026-11-22: StaffRoom renamed to ResearchDevelopment
+At the user's request every StaffRoom name is now ResearchDevelopment: namespace `ChiefComplaint.ResearchDevelopment`, folder `Assets/Scripts/ResearchDevelopment/`, `ResearchDevelopmentManager`, `GamePhase.ResearchDevelopment`, `EnterResearchDevelopment`, `ContinueToResearchDevelopment`, `CloseResearchDevelopmentAndStartShift`, the `ResearchDevelopment_Panel` object and the background art. Serialised fields keep `FormerlySerializedAs("staffRoom…")`. Sections above use the old names.

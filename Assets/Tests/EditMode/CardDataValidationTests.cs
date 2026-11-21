@@ -446,17 +446,17 @@ namespace ChiefComplaint.Tests
 
         private const string ScenePath = "Assets/Scenes/MainBoard.unity";
 
-        private static List<ChiefComplaint.StaffRoom.SupplyPileConfig> SceneSupplyPiles()
+        private static List<ChiefComplaint.ResearchDevelopment.SupplyPileConfig> SceneSupplyPiles()
         {
             Scene scene = SceneManager.GetSceneByPath(ScenePath);
             bool openedHere = !scene.isLoaded;
             if (openedHere) scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Additive);
             try
             {
-                var staffRoom = scene.GetRootGameObjects()
-                                 .SelectMany(g => g.GetComponentsInChildren<ChiefComplaint.StaffRoom.StaffRoomManager>(true))
+                var researchDevelopment = scene.GetRootGameObjects()
+                                 .SelectMany(g => g.GetComponentsInChildren<ChiefComplaint.ResearchDevelopment.ResearchDevelopmentManager>(true))
                                  .First();
-                return new List<ChiefComplaint.StaffRoom.SupplyPileConfig>(staffRoom.supplyPiles);
+                return new List<ChiefComplaint.ResearchDevelopment.SupplyPileConfig>(researchDevelopment.supplyPiles);
             }
             finally
             {

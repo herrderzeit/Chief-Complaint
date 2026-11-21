@@ -175,7 +175,7 @@ namespace ChiefComplaint.Intake
                 referralsThisShift.Clear();
                 return;
             }
-            if (phase != GamePhase.StaffRoom) return;
+            if (phase != GamePhase.ResearchDevelopment) return;
 
             // Referrals go into the report whether or not there is anything to audit.
             if (GameManager.Instance != null)

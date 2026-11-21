@@ -954,7 +954,7 @@ GameObject:
   - component: {fileID: 110998062}
   - component: {fileID: 110998061}
   m_Layer: 5
-  m_Name: StaffRoom_Panel
+  m_Name: ResearchDevelopment_Panel
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -1529,7 +1529,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GameManager
   boardManager: {fileID: 1196415561}
-  staffRoomManager: {fileID: 1415911623}
+  researchDevelopmentManager: {fileID: 1415911623}
   gameOverScreen: {fileID: 1163945929}
   baseAP: 3
   currentAP: 0
@@ -8744,7 +8744,7 @@ GameObject:
   - component: {fileID: 1415911622}
   - component: {fileID: 1415911623}
   m_Layer: 0
-  m_Name: StaffRoomManager
+  m_Name: ResearchDevelopmentManager
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -8777,7 +8777,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b0e5f3875f0b94a4c9072fdbdb640b99, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DraftManager
-  staffRoomPanel: {fileID: 110998059}
+  researchDevelopmentPanel: {fileID: 110998059}
   marketCardPrefab: {fileID: 1568622686187278603, guid: 4971f5ce35562c64ebd66eb5f1713f14, type: 3}
   marketContainer: {fileID: 388075010}
   endShiftButton: {fileID: 1895769627}
@@ -10392,8 +10392,8 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 1415911623}
-        m_TargetAssemblyTypeName: ChiefComplaint.StaffRoom.StaffRoomManager, GameScripts
-        m_MethodName: CloseStaffRoomAndStartShift
+        m_TargetAssemblyTypeName: ChiefComplaint.ResearchDevelopment.ResearchDevelopmentManager, GameScripts
+        m_MethodName: CloseResearchDevelopmentAndStartShift
         m_Mode: 1
         m_Arguments:
           m_ObjectArgument: {fileID: 0}
@@ -12067,7 +12067,7 @@ MonoBehaviour:
       m_Calls:
       - m_Target: {fileID: 173221098}
         m_TargetAssemblyTypeName: GameManager, Assembly-CSharp
-        m_MethodName: EnterStaffRoom
+        m_MethodName: EnterResearchDevelopment
         m_Mode: 1
         m_Arguments:
           m_ObjectArgument: {fileID: 0}

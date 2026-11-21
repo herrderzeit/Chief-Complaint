@@ -8,10 +8,10 @@ namespace ChiefComplaint.Sim.Tests
 {
     public class EngineTests
     {
-        private static void EndShiftAndSkipStaffRoom(Game g)
+        private static void EndShiftAndSkipResearchDevelopment(Game g)
         {
             g.Apply(GameAction.EndShift);
-            if (g.Phase == Phase.StaffRoom) g.Apply(GameAction.LeaveStaffRoom);
+            if (g.Phase == Phase.ResearchDevelopment) g.Apply(GameAction.LeaveResearchDevelopment);
         }
 
         [Fact]
@@ -58,7 +58,7 @@ namespace ChiefComplaint.Sim.Tests
             Patient ward = g.Patients[0], triage = g.Patients[1];
             g.Apply(new GameAction { Kind = ActionKind.Admit, Patient = ward });
 
-            EndShiftAndSkipStaffRoom(g);
+            EndShiftAndSkipResearchDevelopment(g);
             Assert.Equal(9 - 2, ward.Stability);
             Assert.Equal(9 - 3, triage.Stability);
         }
@@ -71,9 +71,9 @@ namespace ChiefComplaint.Sim.Tests
             g.PlayCard(g.Hand[0], p);
             Assert.True(p.ClockPaused);
 
-            EndShiftAndSkipStaffRoom(g);
+            EndShiftAndSkipResearchDevelopment(g);
             Assert.Equal(10, p.Stability); // healed 1 (capped at max), no decay
-            EndShiftAndSkipStaffRoom(g);
+            EndShiftAndSkipResearchDevelopment(g);
             Assert.Equal(8, p.Stability);
         }
 
@@ -84,7 +84,7 @@ namespace ChiefComplaint.Sim.Tests
             data.Config.StartingReputation = 20;
             var g = Start(data);
 
-            EndShiftAndSkipStaffRoom(g);
+            EndShiftAndSkipResearchDevelopment(g);
             Assert.Empty(g.ActivePatients);
             Assert.Equal(20 - data.Config.DeathReputationPenalty, g.Reputation);
             Assert.Contains(g.OwnedCards, c => c.Type == CardType.RedTape);
@@ -100,7 +100,7 @@ namespace ChiefComplaint.Sim.Tests
             data.Config.DeathReputationPenalty = 5;
             var g = Start(data);
 
-            EndShiftAndSkipStaffRoom(g);
+            EndShiftAndSkipResearchDevelopment(g);
             Assert.Empty(g.ActivePatients);
             Assert.False(def.HasOwnDeathPenalty);
             // An OnDeath trigger that doesn't take Reputation leaves the flat penalty in place.
@@ -117,7 +117,7 @@ namespace ChiefComplaint.Sim.Tests
             data.Config.DeathReputationPenalty = 5;
             var g = Start(data);
 
-            EndShiftAndSkipStaffRoom(g);
+            EndShiftAndSkipResearchDevelopment(g);
             Assert.Empty(g.ActivePatients);
             Assert.True(def.HasOwnDeathPenalty);
             Assert.Equal(20 - 4, g.Reputation); // 4 from the trigger, not 4 + 5
@@ -133,7 +133,7 @@ namespace ChiefComplaint.Sim.Tests
             data.Config.DeathReputationPenalty = 5;
             var g = Start(data);
 
-            EndShiftAndSkipStaffRoom(g);
+            EndShiftAndSkipResearchDevelopment(g);
             Assert.Empty(g.ActivePatients);
             // Mirrors PatientCardView: -3 clamps to 0, so the flat 5 applies and no Reputation is handed back.
             Assert.Equal(20 - 5, g.Reputation);
@@ -180,7 +180,7 @@ namespace ChiefComplaint.Sim.Tests
             var data = Content(new CardDef[0], Patient(stability: 1, decay: 1));
             data.Config.StartingReputation = 5;
             var g = Start(data);
-            EndShiftAndSkipStaffRoom(g);
+            EndShiftAndSkipResearchDevelopment(g);
             Assert.Equal(Phase.Lost, g.Phase);
             Assert.Equal(0, g.Reputation);
         }
@@ -288,7 +288,7 @@ namespace ChiefComplaint.Sim.Tests
             var data = Content(new CardDef[0], Patient(stability: 50));
             data.Config.ShiftsToWin = 3;
             var g = Start(data);
-            for (int i = 0; i < 3; i++) EndShiftAndSkipStaffRoom(g);
+            for (int i = 0; i < 3; i++) EndShiftAndSkipResearchDevelopment(g);
             Assert.Equal(Phase.Won, g.Phase);
             Assert.Equal(3, g.Shift);
         }
@@ -343,15 +343,15 @@ namespace ChiefComplaint.Sim.Tests
             Assert.Equal(1, g.Shift);
             Assert.Single(g.Patients);
 
-            EndShiftAndSkipStaffRoom(g); // shift 2: the usual one arrival
+            EndShiftAndSkipResearchDevelopment(g); // shift 2: the usual one arrival
             Assert.Equal(2, g.Shift);
             Assert.Equal(2, g.Patients.Count);
 
-            EndShiftAndSkipStaffRoom(g); // shift 3: the usual arrival plus the extra one
+            EndShiftAndSkipResearchDevelopment(g); // shift 3: the usual arrival plus the extra one
             Assert.Equal(3, g.Shift);
             Assert.Equal(4, g.Patients.Count);
 
-            EndShiftAndSkipStaffRoom(g); // shift 4: back to one
+            EndShiftAndSkipResearchDevelopment(g); // shift 4: back to one
             Assert.Equal(5, g.Patients.Count);
         }
 
@@ -362,7 +362,7 @@ namespace ChiefComplaint.Sim.Tests
             for (int shift = 2; shift <= 7; shift++)
             {
                 int before = g.Patients.Count;
-                EndShiftAndSkipStaffRoom(g);
+                EndShiftAndSkipResearchDevelopment(g);
                 Assert.Equal(shift, g.Shift);
                 Assert.Equal(before + 1, g.Patients.Count);
             }

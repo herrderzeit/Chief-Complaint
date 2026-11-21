@@ -6,7 +6,7 @@ using ChiefComplaint.Sim.Data;
 namespace ChiefComplaint.Sim.Engine
 {
     /// <summary>IntakeStamp: a Walk-In's documents wait for ADMIT or REFER OUT (IntakeManager.IsAwaitingStamp).</summary>
-    public enum Phase { Shift, TeamAssessment, IntakeStamp, StaffRoom, Won, Lost }
+    public enum Phase { Shift, TeamAssessment, IntakeStamp, ResearchDevelopment, Won, Lost }
 
     /// <summary>
     /// The rules of one run, with no Unity dependency. Each method notes the Unity code it mirrors, so a
@@ -63,8 +63,8 @@ namespace ChiefComplaint.Sim.Engine
         public int IntakeFaultsCaught { get; private set; }
         public int ClaimsRejected { get; private set; }
 
-        // Staff room (StaffRoomManager)
-        // Supply room (StaffRoomManager / SupplyRoom): one entry per Data.SupplyPiles pile.
+        // R&D (ResearchDevelopmentManager)
+        // Supply room (ResearchDevelopmentManager / SupplyRoom): one entry per Data.SupplyPiles pile.
         public readonly List<bool> PileUnlocked = new List<bool>();
         /// <summary>Upgrade tokens per SymptomCategory (GameManager.UpgradeTokens), earned one per symptom treated.</summary>
         public readonly int[] UpgradeTokens = new int[4];
@@ -146,7 +146,7 @@ namespace ChiefComplaint.Sim.Engine
                     actions.Add(new GameAction { Kind = ActionKind.StampAdmit, Patient = PendingIntake });
                     actions.Add(new GameAction { Kind = ActionKind.StampRefer, Patient = PendingIntake });
                     break;
-                case Phase.StaffRoom: AddStaffRoomActions(actions); break;
+                case Phase.ResearchDevelopment: AddResearchDevelopmentActions(actions); break;
             }
             return actions;
         }
@@ -229,7 +229,7 @@ namespace ChiefComplaint.Sim.Engine
             return false;
         }
 
-        private void AddStaffRoomActions(List<GameAction> actions)
+        private void AddResearchDevelopmentActions(List<GameAction> actions)
         {
             for (int i = 0; i < PileStock.Count; i++)
             {
@@ -238,11 +238,11 @@ namespace ChiefComplaint.Sim.Engine
                 if (Funding >= cost)
                     actions.Add(new GameAction { Kind = ActionKind.Buy, Card = Data.SupplyPiles[i].Card, MarketSlot = i, Cost = cost });
             }
-            // DeckUpgradeManager lists every distinct card in draw + discard + hand (the hand is empty during the staff room).
+            // DeckUpgradeManager lists every distinct card in draw + discard + hand (the hand is empty during R&D).
             foreach (CardDef card in OwnedCards.Distinct())
                 if (card.Upgrade != null && Funding >= card.UpgradeCost && CanPayTokens(card))
                     actions.Add(new GameAction { Kind = ActionKind.Upgrade, Card = card, Cost = card.UpgradeCost });
-            actions.Add(GameAction.LeaveStaffRoom);
+            actions.Add(GameAction.LeaveResearchDevelopment);
         }
 
         // =====================================================================
@@ -265,7 +265,7 @@ namespace ChiefComplaint.Sim.Engine
                 case ActionKind.StampRefer: StampRefer(); break;
                 case ActionKind.Buy: Buy(action.MarketSlot); break;
                 case ActionKind.Upgrade: UpgradeCard(action.Card); break;
-                case ActionKind.LeaveStaffRoom: LeaveStaffRoom(); break;
+                case ActionKind.LeaveResearchDevelopment: LeaveResearchDevelopment(); break;
             }
             NotifyIfOver();
         }
@@ -425,7 +425,7 @@ namespace ChiefComplaint.Sim.Engine
             if (Phase != Phase.Shift) return;
             int leftOver = AP;
 
-            // GameManager.EnterStaffRoom
+            // GameManager.EnterResearchDevelopment
             resolvingShiftEnd = true;
             ResolveSurgeries();
             resolvingShiftEnd = false;
@@ -434,12 +434,12 @@ namespace ChiefComplaint.Sim.Engine
 
             if (IsFinalShift)
             {
-                // GameManager.EnterStaffRoom: finishing the final shift wins, with no last round of decay.
+                // GameManager.EnterResearchDevelopment: finishing the final shift wins, with no last round of decay.
                 Phase = Phase.Won;
                 return;
             }
 
-            Phase = Phase.StaffRoom;
+            Phase = Phase.ResearchDevelopment;
             // IntakeManager.HandlePhaseChanged: the audit turns faulty admissions into Red Tape.
             int redTape = faultyAdmissionsThisShift * Config.IntakeRedTapePerFaultyAdmission;
             faultyAdmissionsThisShift = 0;
@@ -905,7 +905,7 @@ namespace ChiefComplaint.Sim.Engine
         }
 
         // =====================================================================
-        // Staff room (StaffRoomManager / DeckUpgradeManager)
+        // R&D (ResearchDevelopmentManager / DeckUpgradeManager)
         // =====================================================================
 
         private void Restock()
@@ -929,7 +929,7 @@ namespace ChiefComplaint.Sim.Engine
 
         private void Buy(int slot)
         {
-            if (Phase != Phase.StaffRoom || slot < 0 || slot >= PileStock.Count || !PileUnlocked[slot] || PileStock[slot] <= 0) return;
+            if (Phase != Phase.ResearchDevelopment || slot < 0 || slot >= PileStock.Count || !PileUnlocked[slot] || PileStock[slot] <= 0) return;
             CardDef card = Data.SupplyPiles[slot].Card;
             int cost = card.MarketPrice;
             if (!TrySpendFunding(cost, "buy")) return;
@@ -940,7 +940,7 @@ namespace ChiefComplaint.Sim.Engine
 
         private void UpgradeCard(CardDef card)
         {
-            if (Phase != Phase.StaffRoom || card.Upgrade == null) return;
+            if (Phase != Phase.ResearchDevelopment || card.Upgrade == null) return;
             if (!DrawPile.Contains(card) && !DiscardPile.Contains(card) && !Hand.Contains(card)) return;
             if (!CanPayTokens(card) || !TrySpendFunding(card.UpgradeCost, "upgrade")) return;
             PayTokens(card);
@@ -951,9 +951,9 @@ namespace ChiefComplaint.Sim.Engine
             observer?.OnPurchase(this, "upgrade:" + card.Name, card, card.UpgradeCost);
         }
 
-        private void LeaveStaffRoom()
+        private void LeaveResearchDevelopment()
         {
-            if (Phase != Phase.StaffRoom) return;
+            if (Phase != Phase.ResearchDevelopment) return;
             foreach (CardDef card in pendingPurchases) DiscardPile.Add(card);
             pendingPurchases.Clear();
             StartNewShift();

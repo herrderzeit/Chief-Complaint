@@ -3,23 +3,23 @@ using System.Collections.Generic;
 using UnityEngine;
 using ChiefComplaint.Cards.Data;
 
-namespace ChiefComplaint.StaffRoom
+namespace ChiefComplaint.ResearchDevelopment
 {
     /// <summary>Inspector setup for one supply-room pile: which card, when it unlocks and how many copies it holds.</summary>
     [Serializable]
     public class SupplyPileConfig
     {
         public ActionCardSO card;
-        [Tooltip("Escalation stage that unlocks this pile. Walk-In piles are open from the first staff room visit.")]
+        [Tooltip("Escalation stage that unlocks this pile. Walk-In piles are open from the first R&D visit.")]
         public EscalationType unlockAt = EscalationType.WalkIn;
         [Min(1)] public int maxStock = 3;
     }
 
     /// <summary>
-    /// Rules of the staff room's "supply room": every purchasable card has its own pile with limited stock.
+    /// Rules of R&amp;D's "supply room": every purchasable card has its own pile with limited stock.
     /// Piles unlock (full) as the run escalates, and every unlocked pile restocks +1 at each later visit,
     /// up to its maximum. Buying reserves a copy into the cart; undoing returns it. Plain C# so it can be
-    /// tested without a scene; <see cref="StaffRoomManager"/> handles Funding and the UI.
+    /// tested without a scene; <see cref="ResearchDevelopmentManager"/> handles Funding and the UI.
     /// </summary>
     public class SupplyRoom
     {

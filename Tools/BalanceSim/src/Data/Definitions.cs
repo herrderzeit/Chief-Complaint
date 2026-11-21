@@ -246,7 +246,7 @@ namespace ChiefComplaint.Sim.Data
         };
     }
 
-    /// <summary>One supply-room pile (StaffRoomManager.supplyPiles / SupplyPileConfig).</summary>
+    /// <summary>One supply-room pile (ResearchDevelopmentManager.supplyPiles / SupplyPileConfig).</summary>
     public sealed class SupplyPileDef
     {
         public CardDef Card;

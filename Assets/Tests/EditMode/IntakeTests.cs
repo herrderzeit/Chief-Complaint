@@ -724,13 +724,13 @@ namespace ChiefComplaint.Tests.EditMode
             HoldStampsOpen();
             AdmissionGate.NotifyFirstAdmission(NewPatient(EscalationType.WalkIn, DocumentFault.None));
 
-            gm.EnterStaffRoom();
+            gm.EnterResearchDevelopment();
 
             Assert.AreEqual(GamePhase.Shift, gm.CurrentPhase, "End Shift must wait for the pending stamp.");
 
             intake.Admit();
-            gm.EnterStaffRoom();
-            Assert.AreEqual(GamePhase.StaffRoom, gm.CurrentPhase, "Once stamped, the shift can end.");
+            gm.EnterResearchDevelopment();
+            Assert.AreEqual(GamePhase.ResearchDevelopment, gm.CurrentPhase, "Once stamped, the shift can end.");
         }
 
         // ------------------------------------------------------------------ Refer out
@@ -772,7 +772,7 @@ namespace ChiefComplaint.Tests.EditMode
             Assert.IsFalse(form.admittedWithFault, "A referred patient was not admitted.");
             Assert.IsTrue(patient == null, "A referred patient leaves the board.");
 
-            gm.EnterStaffRoom();
+            gm.EnterResearchDevelopment();
             Assert.AreEqual(0, RedTapeInDiscard(), "A faulty patient who was referred out must not add Red Tape.");
         }
 
@@ -839,7 +839,7 @@ namespace ChiefComplaint.Tests.EditMode
         [TestCase(0)]
         [TestCase(1)]
         [TestCase(3)]
-        public void EnterStaffRoom_AddsRedTapePerFaultyAdmission(int faultyAdmissions)
+        public void EnterResearchDevelopment_AddsRedTapePerFaultyAdmission(int faultyAdmissions)
         {
             HoldStampsOpen();
             for (int i = 0; i < faultyAdmissions; i++)
@@ -851,9 +851,9 @@ namespace ChiefComplaint.Tests.EditMode
             AdmissionGate.NotifyFirstAdmission(NewPatient(EscalationType.WalkIn, DocumentFault.None, "Genuine"));
             intake.Admit();
 
-            gm.EnterStaffRoom();
+            gm.EnterResearchDevelopment();
 
-            Assert.AreEqual(GamePhase.StaffRoom, gm.CurrentPhase);
+            Assert.AreEqual(GamePhase.ResearchDevelopment, gm.CurrentPhase);
             Assert.AreEqual(faultyAdmissions * RedTapePerFault, RedTapeInDiscard(),
                 $"{faultyAdmissions} faulty admission(s) x redTapePerFaultyAdmission ({RedTapePerFault}).");
         }
@@ -864,13 +864,13 @@ namespace ChiefComplaint.Tests.EditMode
             HoldStampsOpen();
             AdmissionGate.NotifyFirstAdmission(NewPatient(EscalationType.WalkIn, DocumentFault.AgeMismatch));
             intake.Admit();
-            gm.EnterStaffRoom();
+            gm.EnterResearchDevelopment();
             Assert.AreEqual(RedTapePerFault, RedTapeInDiscard(), "Fixture: the first audit should add Red Tape.");
 
             gm.StartNewShift();
             int redTapeBefore = RedTapeInDiscard() + deck.drawPile.Count(c => c.cardType == ActionCardType.RedTape)
                                 + deck.handData.Count(c => c.cardType == ActionCardType.RedTape);
-            gm.EnterStaffRoom();
+            gm.EnterResearchDevelopment();
             int redTapeAfter = RedTapeInDiscard() + deck.drawPile.Count(c => c.cardType == ActionCardType.RedTape)
                                + deck.handData.Count(c => c.cardType == ActionCardType.RedTape);
 
@@ -899,7 +899,7 @@ namespace ChiefComplaint.Tests.EditMode
             Assert.AreSame(patient, stamped[0].patient);
             Assert.IsTrue(stamped[0].admitted, "Emergencies are reported as admitted.");
 
-            gm.EnterStaffRoom();
+            gm.EnterResearchDevelopment();
             Assert.AreEqual(0, RedTapeInDiscard(), "Emergencies never add audit Red Tape.");
         }
 
@@ -940,8 +940,8 @@ namespace ChiefComplaint.Tests.EditMode
             Assert.IsTrue(stamped[0].admitted);
             Assert.AreEqual(StartingReputation, gm.CurrentReputation);
 
-            gm.EnterStaffRoom();
-            Assert.AreEqual(GamePhase.StaffRoom, gm.CurrentPhase);
+            gm.EnterResearchDevelopment();
+            Assert.AreEqual(GamePhase.ResearchDevelopment, gm.CurrentPhase);
             Assert.AreEqual(0, RedTapeInDiscard(), "No Red Tape for a Walk-In waved through without a slip.");
         }
 

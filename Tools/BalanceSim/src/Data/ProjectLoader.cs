@@ -52,7 +52,7 @@ namespace ChiefComplaint.Sim.Data
             UnityDoc gameManager = FindComponent(scene, "GameManager");
             UnityDoc patientDeck = FindComponent(scene, "PatientDeckManager");
             UnityDoc deckManager = FindComponent(scene, "DeckManager");
-            UnityDoc staffRoomManager = FindComponent(scene, "StaffRoomManager");
+            UnityDoc researchDevelopmentManager = FindComponent(scene, "ResearchDevelopmentManager");
             UnityDoc boardView = FindComponent(scene, "BoardView");
             UnityDoc intakeManager = FindComponent(scene, "IntakeManager");
 
@@ -100,9 +100,9 @@ namespace ChiefComplaint.Sim.Data
             }
             else data.Warnings.Add("DeckManager not found in scene; empty starting deck.");
 
-            if (staffRoomManager != null)
+            if (researchDevelopmentManager != null)
             {
-                foreach (var map in staffRoomManager.GetMapList("supplyPiles"))
+                foreach (var map in researchDevelopmentManager.GetMapList("supplyPiles"))
                 {
                     if (!map.TryGetValue("card", out string cardRef) || !UnityRef.TryParse(cardRef, out UnityRef r)) continue;
                     CardDef card = LoadCard(r);
@@ -117,9 +117,9 @@ namespace ChiefComplaint.Sim.Data
                 if (data.SupplyPiles.Count == 0)
                 {
                     // Older scenes: the random-roll pool, treated as open piles of 3.
-                    foreach (CardDef card in staffRoomManager.GetRefList("draftableCardsPool").Select(LoadCard).Where(x => x != null))
+                    foreach (CardDef card in researchDevelopmentManager.GetRefList("draftableCardsPool").Select(LoadCard).Where(x => x != null))
                         data.SupplyPiles.Add(new SupplyPileDef { Card = card });
-                    if (data.SupplyPiles.Count > 0) data.Warnings.Add("StaffRoomManager has no supplyPiles; using draftableCardsPool as open piles of 3.");
+                    if (data.SupplyPiles.Count > 0) data.Warnings.Add("ResearchDevelopmentManager has no supplyPiles; using draftableCardsPool as open piles of 3.");
                 }
                 data.MarketPool = data.SupplyPiles.Select(sp => sp.Card).ToList();
             }

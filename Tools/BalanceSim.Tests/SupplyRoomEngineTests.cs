@@ -30,13 +30,13 @@ namespace ChiefComplaint.Sim.Tests
         // ------------------------------------------------------------------ supply room
 
         [Fact]
-        public void First_staff_room_visit_unlocks_walk_in_piles_full_and_keeps_ambulance_piles_locked()
+        public void First_research_development_visit_unlocks_walk_in_piles_full_and_keeps_ambulance_piles_locked()
         {
             CardDef a = Stock("A"), b = Stock("B");
             var g = Start(SupplyContent(a, b, Patient(stability: 50)));
             g.Apply(GameAction.EndShift);
 
-            Assert.Equal(Phase.StaffRoom, g.Phase);
+            Assert.Equal(Phase.ResearchDevelopment, g.Phase);
             Assert.True(g.PileUnlocked[0]);
             Assert.Equal(2, g.PileStock[0]);
             Assert.False(g.PileUnlocked[1]);
@@ -66,7 +66,7 @@ namespace ChiefComplaint.Sim.Tests
             Assert.Equal(0, g.PileStock[0]);
             Assert.Equal(before, g.Funding);
 
-            g.Apply(GameAction.LeaveStaffRoom);
+            g.Apply(GameAction.LeaveResearchDevelopment);
             Assert.Equal(2, g.OwnedCards.Count(c => c == a)); // purchases join the deck for the next shift
         }
 
@@ -83,9 +83,9 @@ namespace ChiefComplaint.Sim.Tests
             int[] expected = { 1, 2, 2 };
             foreach (int stock in expected)
             {
-                g.Apply(GameAction.LeaveStaffRoom);
+                g.Apply(GameAction.LeaveResearchDevelopment);
                 g.Apply(GameAction.EndShift);
-                Assert.Equal(Phase.StaffRoom, g.Phase);
+                Assert.Equal(Phase.ResearchDevelopment, g.Phase);
                 Assert.Equal(stock, g.PileStock[0]);
                 Assert.False(g.PileUnlocked[1]);
                 Assert.Equal(0, g.PileStock[1]); // locked piles never restock
@@ -109,7 +109,7 @@ namespace ChiefComplaint.Sim.Tests
             g.Apply(GameAction.EndShift);
 
             Assert.True(g.AmbulancesUnlocked);
-            Assert.Equal(Phase.StaffRoom, g.Phase);
+            Assert.Equal(Phase.ResearchDevelopment, g.Phase);
             Assert.True(g.PileUnlocked[1]);
             Assert.Equal(3, g.PileStock[1]);
             Assert.NotNull(BuyAction(g, 1));

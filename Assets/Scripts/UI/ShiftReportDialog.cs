@@ -11,14 +11,14 @@ using ChiefComplaint.Utils;
 namespace ChiefComplaint.UI
 {
     /// <summary>
-    /// The End Shift report: a centred modal over the staff room listing each patient discharged that shift, what
+    /// The End Shift report: a centred modal over R&amp;D listing each patient discharged that shift, what
     /// they paid, the totals and the intake audit. Opens from <see cref="GameManager.OnShiftReportReady"/> and closes
-    /// with Continue. Builds itself at runtime and bootstraps on every
+    /// with Continue to R&amp;D, which then opens R&amp;D panel (it waits behind the report). Builds itself at runtime and bootstraps on every
     /// scene load, so no scene edits are needed.
     /// </summary>
     public class ShiftReportDialog : MonoBehaviour
     {
-        // Above Main_Canvas (50, which holds the staff room) and IntakeSlip (450), below PatientPicker (480),
+        // Above Main_Canvas (50, which holds R&D) and IntakeSlip (450), below PatientPicker (480),
         // ChoicePrompt (500, including the Escape quit prompt) and TutorialDialog (510).
         private const int SortingOrder = 470;
 
@@ -108,7 +108,9 @@ namespace ChiefComplaint.UI
         {
             var go = new GameObject("ShiftReportDialog");
             if (scene.IsValid()) SceneManager.MoveGameObjectToScene(go, scene);
-            go.AddComponent<ShiftReportDialog>();
+            var dialog = go.AddComponent<ShiftReportDialog>();
+            // Outside play mode Awake doesn't run on AddComponent, so build here (tests and editor scripts).
+            if (instance == null) dialog.Awake();
         }
 
         /// <summary>
@@ -122,10 +124,11 @@ namespace ChiefComplaint.UI
             instance.Open(report);
         }
 
-        /// <summary>Closes the dialog if it is open.</summary>
+        /// <summary>Closes the dialog if it is open and lets the waiting R&amp;D panel open (as Continue to R&amp;D does).</summary>
         public static void Hide()
         {
-            if (instance != null) instance.Close();
+            // Same as Continue: R&D waits behind the report, so closing it must never leave the player stuck.
+            if (instance != null && IsOpen) instance.ContinueToResearchDevelopment();
         }
 
         // -------------------------------------------------------------------------
@@ -169,7 +172,7 @@ namespace ChiefComplaint.UI
 
         private void HandleReportReady(ShiftReport report)
         {
-            if (subscribedManager != null && subscribedManager.CurrentPhase != GamePhase.StaffRoom) return;
+            if (subscribedManager != null && subscribedManager.CurrentPhase != GamePhase.ResearchDevelopment) return;
             if (report == null || !report.HasContent) return;
             Open(report);
         }
@@ -177,7 +180,7 @@ namespace ChiefComplaint.UI
         private void HandlePhaseChanged(GamePhase phase)
         {
             // e.g. a game over or the next shift starting while the report is still up.
-            if (phase != GamePhase.StaffRoom) Close();
+            if (phase != GamePhase.ResearchDevelopment) Close();
         }
 
         // -------------------------------------------------------------------------
@@ -186,7 +189,7 @@ namespace ChiefComplaint.UI
 
         private void Open(ShiftReport report)
         {
-            titleText.text = "Shift " + report.Shift + " report";
+            titleText.text = "Shift " + report.Shift + " Report";
 
             var discharges = report.Discharges;
             int count = discharges.Count;
@@ -208,9 +211,16 @@ namespace ChiefComplaint.UI
             backdrop.SetActive(true);
             IsOpen = true;
 
-            // Enter is UI Submit: never leave a button (ours or the staff room's) selected, or a key press would click it.
+            // Enter is UI Submit: never leave a button (ours or R&D's) selected, or a key press would click it.
             ClearSelection();
             OnShown?.Invoke();
+        }
+
+        /// <summary>The Continue to R&amp;D button: closes the report, then R&amp;D (R&amp;D) panel opens.</summary>
+        private void ContinueToResearchDevelopment()
+        {
+            Close();
+            if (GameManager.Instance != null) GameManager.Instance.ContinueToResearchDevelopment();
         }
 
         private void Close()
@@ -306,7 +316,7 @@ namespace ChiefComplaint.UI
         {
             var canvasGO = RuntimeUIBuilder.CreateOverlayCanvas(transform, "ShiftReportCanvas", SortingOrder);
 
-            // Full-screen dim backdrop: its Image is a raycast target, so it swallows clicks meant for the staff room.
+            // Full-screen dim backdrop: its Image is a raycast target, so it swallows clicks meant for R&D.
             backdrop = RuntimeUIBuilder.CreateBackdrop(canvasGO.transform, 0.65f);
             box = RuntimeUIBuilder.CreateBox(backdrop.transform, new Vector2(BoxWidth, 400f));
 
@@ -335,10 +345,10 @@ namespace ChiefComplaint.UI
             auditText.margin = new Vector4(0f, 6f, 0f, 0f);
             PinTop(auditText.rectTransform, 0f);
 
-            continueButton = RuntimeUIBuilder.MakeButton(box, "ContinueButton", Vector2.zero, new Vector2(240f, ButtonHeight), 22, out TextMeshProUGUI label);
-            label.text = "Continue";
+            continueButton = RuntimeUIBuilder.MakeButton(box, "ContinueButton", Vector2.zero, new Vector2(280f, ButtonHeight), 22, out TextMeshProUGUI label);
+            label.text = "Continue to R&D";
             continueButton.navigation = new Navigation { mode = Navigation.Mode.None };
-            continueButton.onClick.AddListener(Close);
+            continueButton.onClick.AddListener(ContinueToResearchDevelopment);
             PinTop((RectTransform)continueButton.transform, 0f);
 
             backdrop.SetActive(false);
@@ -424,7 +434,7 @@ namespace ChiefComplaint.UI
 
         /// <summary>
         /// The intake section: the Walk-Ins referred out (fault caught, or a genuine patient turned away), then
-        /// "Intake audit: N Red Tape added to your discard pile" and one line per patient admitted with faulty documents.
+        /// "Intake Audit: N Red Tape added to your discard pile" and one line per patient admitted with faulty documents.
         /// </summary>
         private static string IntakeText(ShiftReport report)
         {
@@ -433,7 +443,7 @@ namespace ChiefComplaint.UI
             var referrals = report.Referrals;
             if (referrals.Count > 0)
             {
-                auditBuilder.Append("<color=").Append(HeadingColour).Append(">Referred out:</color>");
+                auditBuilder.Append("<color=").Append(HeadingColour).Append(">Referred Out:</color>");
                 for (int i = 0; i < referrals.Count; i++)
                 {
                     var r = referrals[i];
@@ -455,7 +465,7 @@ namespace ChiefComplaint.UI
 
             if (report.AuditRedTape <= 0) return auditBuilder.ToString();
             if (auditBuilder.Length > 0) auditBuilder.Append('\n');
-            auditBuilder.Append("Intake audit: ").Append(report.AuditRedTape).Append(" Red Tape added to your discard pile");
+            auditBuilder.Append("Intake Audit: ").Append(report.AuditRedTape).Append(" Red Tape added to your discard pile");
             var findings = report.AuditFindings;
             if (findings.Count > 0) auditBuilder.Append("\n<size=95%><color=#C9D3DE>You admitted faulty paperwork:</color></size>");
             for (int i = 0; i < findings.Count; i++)

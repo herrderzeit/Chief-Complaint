@@ -26,6 +26,8 @@ namespace ChiefComplaint.UI
         private const float StampDuration = 0.22f;
 
         private static readonly Vector2 PanelSize = new Vector2(470, 330);
+        // The whole slip (panel, text and stamps) is drawn at this size; placement uses the scaled size.
+        private const float SlipScale = 1.5f;
         private static readonly Color PanelColour = new Color(0.93f, 0.91f, 0.84f, 1f);
         private static readonly Color InkColour = new Color(0.12f, 0.12f, 0.16f, 1f);
         private static readonly Color MutedInk = new Color(0.38f, 0.38f, 0.42f, 1f);
@@ -169,7 +171,7 @@ namespace ChiefComplaint.UI
             coverText.color = pays ? InkColour : WarnColour;
             footerText.gameObject.SetActive(!pays);
 
-            panel.localScale = Vector3.one;
+            panel.localScale = Vector3.one * SlipScale;
             panelGroup.alpha = 1f;
             panelGroup.interactable = true;
             panelGroup.blocksRaycasts = true;
@@ -212,7 +214,7 @@ namespace ChiefComplaint.UI
             for (float t = 0f; t < StampDuration; t += Time.unscaledDeltaTime)
             {
                 float k = t / StampDuration;
-                panel.localScale = Vector3.one * (1f + 0.06f * Mathf.Sin(k * Mathf.PI));
+                panel.localScale = Vector3.one * (SlipScale * (1f + 0.06f * Mathf.Sin(k * Mathf.PI)));
                 stampRect.localScale = Vector3.one * Mathf.Lerp(1.6f, 1f, Mathf.Min(1f, k * 2.5f));
                 panelGroup.alpha = k < 0.7f ? 1f : Mathf.Lerp(1f, 0f, (k - 0.7f) / 0.3f);
                 yield return null;
@@ -235,7 +237,7 @@ namespace ChiefComplaint.UI
             CancelStampAnimation();
             IsOpen = false;
             patient = null;
-            panel.localScale = Vector3.one;
+            panel.localScale = Vector3.one * SlipScale;
             panel.gameObject.SetActive(false);
         }
 
@@ -260,7 +262,7 @@ namespace ChiefComplaint.UI
             Vector2 mid = ToCanvas(cam, centre);
 
             Rect area = canvasRect.rect;
-            float width = PanelSize.x;
+            float width = PanelSize.x * SlipScale;
             bool roomRight = right.x + ScreenGap + width <= area.xMax - ScreenMargin;
             bool roomLeft = left.x - ScreenGap - width >= area.xMin + ScreenMargin;
             // Prefer the side facing the centre of the screen (East ward beds open to the left).
@@ -268,7 +270,7 @@ namespace ChiefComplaint.UI
 
             panel.pivot = new Vector2(placeRight ? 0f : 1f, 0.5f);
             float x = placeRight ? right.x + ScreenGap : left.x - ScreenGap;
-            float halfH = PanelSize.y * 0.5f;
+            float halfH = PanelSize.y * SlipScale * 0.5f;
             float y = Mathf.Clamp(mid.y, area.yMin + ScreenMargin + halfH, area.yMax - ScreenMargin - halfH);
             panel.anchoredPosition = new Vector2(x, y);
         }

@@ -22,11 +22,11 @@ You are the **UnityQATester** for **"Chief Complaint"**, a hospital-themed deck-
 
 | System | Real members to test |
 |---|---|
-| `GameManager` | `StartNewShift`, `EnterStaffRoom`, `SpendAP`, `GainAP`, `ResetAP`, `AddReputation`, `SpendReputation`, `TriggerGameOver`; events `OnAPChanged`, `OnReputationChanged`, `OnShiftChanged`, `OnPhaseChanged` |
+| `GameManager` | `StartNewShift`, `EnterResearchDevelopment`, `SpendAP`, `GainAP`, `ResetAP`, `AddReputation`, `SpendReputation`, `TriggerGameOver`; events `OnAPChanged`, `OnReputationChanged`, `OnShiftChanged`, `OnPhaseChanged` |
 | `DeckManager` | `StartRun`, `InitializeDeck`, `DrawCards`, `AddCardToHand`, `DiscardHand`, `AddCardToDiscardPile`, `RemoveCardFromHand`, `SpawnRandomRedTape`, `CleanseRedTape`, `StartNewShift`; events `OnDeckCountChanged`, `OnDiscardCountChanged` |
 | `BoardManager` | `AdvanceShift`, `SpawnPatient`, `NotifyCodeBlueStatus`; `OnCodeBlueCountChanged` |
 | `PatientDeckManager` | `DrawRandomPatient`, `GenerateSymptomsForPatient`, `PatientSuccessfullyCured`, `GetEscalationPhase` |
-| `StaffRoomManager` | `OpenStaffRoom`, `TogglePurchase`, `CloseStaffRoomAndStartShift`, `endShiftButton` |
+| `ResearchDevelopmentManager` | `OpenResearchDevelopment`, `TogglePurchase`, `CloseResearchDevelopmentAndStartShift`, `endShiftButton` |
 | `DeckUpgradeManager` | `SwitchTab`, `RefreshUpgradesList`, `RefreshDeckList` (branching upgrades, may differ by branch) |
 | `DepartmentSlot` | `MarkAsUsed`, `ResetZone` |
 | `ActionCardSO` | `CalculateMarketPrice()` (pure maths, ideal for parameterised EditMode tests) |

@@ -81,7 +81,7 @@ namespace ChiefComplaint.Core
 
     /// <summary>
     /// What happened when a shift ended: the patients discharged and the intake audit. Filled by
-    /// <see cref="GameManager.EnterStaffRoom"/> and handed to the UI through <see cref="GameManager.OnShiftReportReady"/>.
+    /// <see cref="GameManager.EnterResearchDevelopment"/> and handed to the UI through <see cref="GameManager.OnShiftReportReady"/>.
     /// The same instance is reused every shift, so listeners must read it when the event fires, not keep it.
     /// </summary>
     public sealed class ShiftReport

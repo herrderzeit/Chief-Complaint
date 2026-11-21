@@ -280,7 +280,7 @@ namespace ChiefComplaint.Tests.EditMode
     }
 
     /// <summary>
-    /// The shift report as filled by the real End Shift path: <see cref="GameManager.EnterStaffRoom"/> →
+    /// The shift report as filled by the real End Shift path: <see cref="GameManager.EnterResearchDevelopment"/> →
     /// <see cref="BoardManager.ResolveSurgeries"/> → <see cref="PatientCardView.ResolveSurgery"/> → discharge →
     /// <see cref="GameManager.RecordDischarge"/>. No BoardView, so discharged cards are destroyed outright.
     /// </summary>
@@ -413,10 +413,10 @@ namespace ChiefComplaint.Tests.EditMode
             int fundingBefore = gm.CurrentFunding;
             int reputationBefore = gm.CurrentReputation;
 
-            gm.EnterStaffRoom();
+            gm.EnterResearchDevelopment();
 
             ShiftReport report = gm.LastShiftReport;
-            Assert.AreEqual(GamePhase.StaffRoom, gm.CurrentPhase);
+            Assert.AreEqual(GamePhase.ResearchDevelopment, gm.CurrentPhase);
             Assert.AreEqual(1, report.Shift, "The report should be for the shift that just ended.");
             CollectionAssert.AreEquivalent(new[] { "Walk-In Patient", "Ambulance Patient" },
                 report.Discharges.Select(d => d.PatientName), "Each discharged patient should be listed exactly once.");
@@ -443,7 +443,7 @@ namespace ChiefComplaint.Tests.EditMode
             gm.cureReputationCap = 2;
             AddPatientAwaitingDischarge("Capped Patient", NeutralStability);
 
-            gm.EnterStaffRoom();
+            gm.EnterResearchDevelopment();
 
             Assert.AreEqual(2, OnlyDischarge().ReputationGained, "The report should show the capped Reputation actually paid.");
         }
@@ -464,7 +464,7 @@ namespace ChiefComplaint.Tests.EditMode
             Assume.That(!view.isAwaitingDischarge, "Fixture: a patient with symptoms left is not awaiting discharge.");
             ((List<PatientCardView>)board.ActivePatients).Add(view);
 
-            gm.EnterStaffRoom();
+            gm.EnterResearchDevelopment();
 
             Assert.IsEmpty(gm.LastShiftReport.Discharges, "A patient returned to the ward was not discharged.");
             Assert.IsFalse(gm.LastShiftReport.HasContent);
@@ -484,7 +484,7 @@ namespace ChiefComplaint.Tests.EditMode
         {
             AddPatientAwaitingDischarge("Rated Patient", stability, maxStability);
 
-            gm.EnterStaffRoom();
+            gm.EnterResearchDevelopment();
 
             DischargeRecord record = OnlyDischarge();
             Assert.AreEqual(expected, record.Rating, $"Stability {stability}/{maxStability}.");
@@ -501,7 +501,7 @@ namespace ChiefComplaint.Tests.EditMode
         {
             AddPatientAwaitingDischarge("Small Chart Patient", 2, 4);
 
-            gm.EnterStaffRoom();
+            gm.EnterResearchDevelopment();
 
             Assert.AreEqual(DischargeRating.FastStabilisation, OnlyDischarge().Rating);
         }
@@ -524,7 +524,7 @@ namespace ChiefComplaint.Tests.EditMode
                 form: Cover(cover, gm.CurrentShift + validOffset));
             int fundingBefore = gm.CurrentFunding;
 
-            gm.EnterStaffRoom();
+            gm.EnterResearchDevelopment();
 
             DischargeRecord record = OnlyDischarge();
             Assert.IsTrue(record.ClaimRejected, $"{cover} cover valid until Shift {gm.CurrentShift + validOffset} should be rejected.");
@@ -540,7 +540,7 @@ namespace ChiefComplaint.Tests.EditMode
         {
             AddPatientAwaitingDischarge("Covered Patient", NeutralStability, form: Cover(HealthCover.Valid, gm.CurrentShift));
 
-            gm.EnterStaffRoom();
+            gm.EnterResearchDevelopment();
 
             DischargeRecord record = OnlyDischarge();
             Assert.IsFalse(record.ClaimRejected, "Cover valid until this shift pays.");
@@ -552,7 +552,7 @@ namespace ChiefComplaint.Tests.EditMode
         {
             AddPatientAwaitingDischarge("Paperless Patient", NeutralStability, form: null);
 
-            gm.EnterStaffRoom();
+            gm.EnterResearchDevelopment();
 
             DischargeRecord record = OnlyDischarge();
             Assert.IsFalse(record.ClaimRejected, "A patient who never had documents is paid.");
@@ -567,20 +567,20 @@ namespace ChiefComplaint.Tests.EditMode
             AddPatientAwaitingDischarge("Alpha", NeutralStability);
             AddPatientAwaitingDischarge("Bravo", MaxStability);
 
-            gm.EnterStaffRoom();
+            gm.EnterResearchDevelopment();
 
             Assert.AreEqual(1, reportsRaised, "OnShiftReportReady should fire exactly once per End Shift.");
             Assert.AreSame(gm.LastShiftReport, receivedReport, "The event should carry LastShiftReport.");
             Assert.AreEqual(2, receivedDischarges, "The report should already hold the discharges when the event fires.");
             Assert.AreEqual(2 * ReputationReward + 1, receivedReputation);
             Assert.AreEqual(2 * WalkInFunding + 1, receivedFunding);
-            Assert.AreEqual(GamePhase.StaffRoom, gm.CurrentPhase);
+            Assert.AreEqual(GamePhase.ResearchDevelopment, gm.CurrentPhase);
         }
 
         [Test]
         public void EndShift_WithNothingToReport_StillRaisesTheEventOnce()
         {
-            gm.EnterStaffRoom();
+            gm.EnterResearchDevelopment();
 
             Assert.AreEqual(1, reportsRaised);
             Assert.IsFalse(receivedReport.HasContent, "The UI decides what to do with an empty report.");
@@ -589,10 +589,10 @@ namespace ChiefComplaint.Tests.EditMode
         [Test]
         public void EndShift_OutsideTheShiftPhase_DoesNotRaiseTheEvent()
         {
-            gm.EnterStaffRoom();
-            Assume.That(gm.CurrentPhase == GamePhase.StaffRoom);
+            gm.EnterResearchDevelopment();
+            Assume.That(gm.CurrentPhase == GamePhase.ResearchDevelopment);
 
-            gm.EnterStaffRoom(); // a second press while already in the staff room is ignored
+            gm.EnterResearchDevelopment(); // a second press while already in R&D is ignored
 
             Assert.AreEqual(1, reportsRaised);
         }
@@ -604,7 +604,7 @@ namespace ChiefComplaint.Tests.EditMode
             Assume.That(gm.IsFinalShift);
             AddPatientAwaitingDischarge("Final Patient", NeutralStability);
 
-            gm.EnterStaffRoom();
+            gm.EnterResearchDevelopment();
 
             Assert.AreEqual(GamePhase.GameOver, gm.CurrentPhase, "Ending the final shift should win the run.");
             Assert.AreEqual(0, reportsRaised, "Victory should not open the shift report.");
@@ -615,11 +615,11 @@ namespace ChiefComplaint.Tests.EditMode
         public void NextEndShift_StartsAFreshReport()
         {
             AddPatientAwaitingDischarge("Shift One Patient", NeutralStability);
-            gm.EnterStaffRoom();
+            gm.EnterResearchDevelopment();
             Assume.That(gm.LastShiftReport.Discharges.Count == 1);
 
             gm.StartNewShift();
-            gm.EnterStaffRoom();
+            gm.EnterResearchDevelopment();
 
             Assert.AreEqual(2, reportsRaised);
             Assert.AreEqual(2, gm.LastShiftReport.Shift);
@@ -634,9 +634,9 @@ namespace ChiefComplaint.Tests.EditMode
         public void RecordDischarge_OutsideEndShift_ReturnsFalseAndRecordsNothing()
         {
             AddPatientAwaitingDischarge("Recorded Patient", NeutralStability);
-            gm.EnterStaffRoom();
+            gm.EnterResearchDevelopment();
             Assume.That(gm.LastShiftReport.Discharges.Count == 1);
-            Assert.IsFalse(gm.IsResolvingShiftEnd, "End Shift resolution should be over once the staff room opens.");
+            Assert.IsFalse(gm.IsResolvingShiftEnd, "End Shift resolution should be over once R&D opens.");
 
             var stray = new DischargeRecord("Stray", "Cough", EscalationType.WalkIn, 9, 9, DischargeRating.Standard, false, 4, 10);
             bool recorded = gm.RecordDischarge(stray);
@@ -661,7 +661,7 @@ namespace ChiefComplaint.Tests.EditMode
         public void MidShiftDischarge_IsPaidButNotRecorded()
         {
             AddPatientAwaitingDischarge("End Shift Patient", NeutralStability);
-            gm.EnterStaffRoom();
+            gm.EnterResearchDevelopment();
             gm.StartNewShift();
             Assume.That(gm.LastShiftReport.Discharges.Count == 1);
 
@@ -863,7 +863,7 @@ namespace ChiefComplaint.Tests.EditMode
             for (int i = 0; i < faultyAdmissions; i++) AdmitWalkIn($"Faulty {i}", DocumentFault.AgeMismatch);
             AdmitWalkIn("Genuine", DocumentFault.None); // must not count
 
-            gm.EnterStaffRoom();
+            gm.EnterResearchDevelopment();
 
             int expected = faultyAdmissions * RedTapePerFault;
             Assert.AreEqual(expected, gm.LastShiftReport.AuditRedTape,
@@ -878,7 +878,7 @@ namespace ChiefComplaint.Tests.EditMode
         {
             AdmitWalkIn("Genuine", DocumentFault.None);
 
-            gm.EnterStaffRoom();
+            gm.EnterResearchDevelopment();
 
             Assert.AreEqual(0, gm.LastShiftReport.AuditRedTape);
             Assert.AreEqual(0, auditAtEvent);
@@ -894,7 +894,7 @@ namespace ChiefComplaint.Tests.EditMode
             Assume.That(faulty.isAwaitingDischarge);
             ((List<PatientCardView>)board.ActivePatients).Add(faulty);
 
-            gm.EnterStaffRoom();
+            gm.EnterResearchDevelopment();
 
             ShiftReport report = gm.LastShiftReport;
             Assert.AreEqual(1, report.Discharges.Count, "The faulty admission was still treated and discharged.");
@@ -909,11 +909,11 @@ namespace ChiefComplaint.Tests.EditMode
         public void NextEndShift_AuditStartsFromZero()
         {
             AdmitWalkIn("Faulty", DocumentFault.NameMismatch);
-            gm.EnterStaffRoom();
+            gm.EnterResearchDevelopment();
             Assume.That(gm.LastShiftReport.AuditRedTape == RedTapePerFault);
 
             gm.StartNewShift();
-            gm.EnterStaffRoom();
+            gm.EnterResearchDevelopment();
 
             Assert.AreEqual(0, gm.LastShiftReport.AuditRedTape, "Shift 1's audit must not carry into Shift 2's report.");
             Assert.AreEqual(0, auditAtEvent);
@@ -929,7 +929,7 @@ namespace ChiefComplaint.Tests.EditMode
             AdmitWalkIn("Genuine Patient", DocumentFault.None);
             AdmitWalkIn("Aaron Bell", DocumentFault.MissingSignature, f => { f.signed = false; f.signature = ""; });
 
-            gm.EnterStaffRoom();
+            gm.EnterResearchDevelopment();
 
             IReadOnlyList<AuditFinding> findings = gm.LastShiftReport.AuditFindings;
             Assert.AreEqual(2, findings.Count, "One finding per faulty admission; the genuine one adds none.");
@@ -952,7 +952,7 @@ namespace ChiefComplaint.Tests.EditMode
             AdmitWalkIn("Sarah Connell", DocumentFault.NameMismatch, f => f.name = "Sarah Connel");
             AdmitWalkIn("Tom Reyes", DocumentFault.ComplaintMismatch, f => f.statedComplaint = "Migraine");
 
-            gm.EnterStaffRoom();
+            gm.EnterResearchDevelopment();
 
             IReadOnlyList<AuditFinding> findings = gm.LastShiftReport.AuditFindings;
             Assert.AreEqual(2, findings.Count);
@@ -967,7 +967,7 @@ namespace ChiefComplaint.Tests.EditMode
         {
             AdmitWalkIn("Genuine Patient", DocumentFault.None);
 
-            gm.EnterStaffRoom();
+            gm.EnterResearchDevelopment();
 
             Assert.IsEmpty(gm.LastShiftReport.AuditFindings, "A genuine admission is not an audit finding.");
             Assert.AreEqual(0, gm.LastShiftReport.AuditRedTape);
@@ -977,12 +977,12 @@ namespace ChiefComplaint.Tests.EditMode
         public void NextEndShift_HasNoFindingsLeftOverFromThePreviousShift()
         {
             AdmitWalkIn("Shift One Faulty", DocumentFault.MissingSignature);
-            gm.EnterStaffRoom();
+            gm.EnterResearchDevelopment();
             Assume.That(gm.LastShiftReport.AuditFindings.Count == 1);
 
             gm.StartNewShift();
             AdmitWalkIn("Shift Two Genuine", DocumentFault.None);
-            gm.EnterStaffRoom();
+            gm.EnterResearchDevelopment();
 
             Assert.IsEmpty(gm.LastShiftReport.AuditFindings, "Shift 1's finding must not carry into Shift 2's report.");
             Assert.AreEqual(0, gm.LastShiftReport.AuditRedTape);
@@ -992,12 +992,12 @@ namespace ChiefComplaint.Tests.EditMode
         public void NextEndShift_ListsOnlyThatShiftsFindings()
         {
             AdmitWalkIn("Shift One Faulty", DocumentFault.MissingSignature);
-            gm.EnterStaffRoom();
+            gm.EnterResearchDevelopment();
             Assume.That(gm.LastShiftReport.AuditFindings.Count == 1);
             gm.StartNewShift();
 
             AdmitWalkIn("Shift Two Faulty", DocumentFault.AgeMismatch, f => f.statedAge = 55);
-            gm.EnterStaffRoom();
+            gm.EnterResearchDevelopment();
 
             ShiftReport report = gm.LastShiftReport;
             Assert.AreEqual(1, report.AuditFindings.Count, "Shift 1's admission must not be audited a second time.");
@@ -1020,7 +1020,7 @@ namespace ChiefComplaint.Tests.EditMode
             Assert.AreEqual(reputationBefore - ReferralPenalty, gm.CurrentReputation,
                 "Only the genuine referral should cost genuineReferralPenalty.");
 
-            gm.EnterStaffRoom();
+            gm.EnterResearchDevelopment();
 
             ShiftReport report = gm.LastShiftReport;
             Assert.AreEqual(2, report.Referrals.Count);
@@ -1057,7 +1057,7 @@ namespace ChiefComplaint.Tests.EditMode
             ReferWalkIn("Faulty Referral", DocumentFault.MissingSignature, f => { f.signed = false; f.signature = ""; });
             AdmitWalkIn("Genuine Admission", DocumentFault.None); // nothing for the audit to find
 
-            gm.EnterStaffRoom();
+            gm.EnterResearchDevelopment();
 
             ShiftReport report = gm.LastShiftReport;
             Assert.AreEqual(0, report.AuditRedTape, "No faulty admission, so no audit Red Tape.");
@@ -1079,12 +1079,12 @@ namespace ChiefComplaint.Tests.EditMode
             int reputationBefore = gm.CurrentReputation;
 
             ReferWalkIn("Shift One Genuine", DocumentFault.None);
-            gm.EnterStaffRoom();
+            gm.EnterResearchDevelopment();
             Assume.That(gm.LastShiftReport.Referrals.Count == 1);
 
             gm.StartNewShift();
             ReferWalkIn("Shift Two Genuine", DocumentFault.None);
-            gm.EnterStaffRoom();
+            gm.EnterResearchDevelopment();
 
             ShiftReport report = gm.LastShiftReport;
             Assert.AreEqual(2, reportsRaised);
@@ -1099,17 +1099,17 @@ namespace ChiefComplaint.Tests.EditMode
         public void NextEndShift_WithNoReferrals_HasNoneLeftOver()
         {
             ReferWalkIn("Shift One Faulty", DocumentFault.NameMismatch, f => f.name = "Shfit One Faulty");
-            gm.EnterStaffRoom();
+            gm.EnterResearchDevelopment();
             Assume.That(gm.LastShiftReport.Referrals.Count == 1);
 
             gm.StartNewShift();
-            gm.EnterStaffRoom();
+            gm.EnterResearchDevelopment();
 
             Assert.IsEmpty(gm.LastShiftReport.Referrals, "Shift 1's referral must not be reported again.");
             Assert.AreEqual(0, gm.LastShiftReport.ReferralReputationLost);
         }
 
         // ReputationLost clamping is not tested here: SpendReputation clamps at 0 and calls TriggerGameOver at 0, so a
-        // clamped referral always ends the run and never reaches a shift report (EnterStaffRoom needs the Shift phase).
+        // clamped referral always ends the run and never reaches a shift report (EnterResearchDevelopment needs the Shift phase).
     }
 }

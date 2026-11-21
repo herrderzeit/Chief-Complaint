@@ -22,10 +22,10 @@ namespace ChiefComplaint.Sim.Engine
         TeamAssess,
         SkipTeamAssess,
 
-        // staff room
+        // R&D
         Buy,
         Upgrade,
-        LeaveStaffRoom
+        LeaveResearchDevelopment
     }
 
     public sealed class GameAction
@@ -39,12 +39,12 @@ namespace ChiefComplaint.Sim.Engine
         /// <summary>Treat by paging the on-call team instead of playing a card.</summary>
         public bool Page;
         public int MarketSlot = -1;
-        /// <summary>AP (shift) or Funding (staff room) the action costs up front.</summary>
+        /// <summary>AP (shift) or Funding (R&amp;D) the action costs up front.</summary>
         public int Cost;
 
         public static readonly GameAction EndShift = new GameAction { Kind = ActionKind.EndShift };
         public static readonly GameAction SkipTeamAssess = new GameAction { Kind = ActionKind.SkipTeamAssess };
-        public static readonly GameAction LeaveStaffRoom = new GameAction { Kind = ActionKind.LeaveStaffRoom };
+        public static readonly GameAction LeaveResearchDevelopment = new GameAction { Kind = ActionKind.LeaveResearchDevelopment };
 
         public override string ToString() => Kind switch
         {

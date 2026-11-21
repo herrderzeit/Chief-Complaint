@@ -137,23 +137,23 @@ namespace ChiefComplaint.Tests.EditMode
         }
 
         [Test]
-        public void EnterStaffRoom_OnFinalShift_WinsTheRun()
+        public void EnterResearchDevelopment_OnFinalShift_WinsTheRun()
         {
             gm.shiftsToWin = 1; // the run starts on shift 1
 
-            gm.EnterStaffRoom();
+            gm.EnterResearchDevelopment();
 
             Assert.AreEqual(GamePhase.GameOver, gm.CurrentPhase, "Ending the final shift should end the run as a win.");
         }
 
         [Test]
-        public void EnterStaffRoom_BeforeFinalShift_OpensStaffRoom()
+        public void EnterResearchDevelopment_BeforeFinalShift_OpensResearchDevelopment()
         {
             gm.shiftsToWin = 15;
 
-            gm.EnterStaffRoom();
+            gm.EnterResearchDevelopment();
 
-            Assert.AreEqual(GamePhase.StaffRoom, gm.CurrentPhase);
+            Assert.AreEqual(GamePhase.ResearchDevelopment, gm.CurrentPhase);
         }
 
         [Test]
