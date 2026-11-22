@@ -11,7 +11,7 @@ using static ChiefComplaint.Sim.Tests.Fixtures;
 namespace ChiefComplaint.Sim.Tests
 {
     /// <summary>
-    /// Simulator parity for the balance-fix round: mid-shift draws don't reshuffle, the Reputation gate counts
+    /// Simulator parity for the balance-fix round: mid-shift draws can't loop (played cards wait On Shift), the Reputation gate counts
     /// effect losses, End Shift AP carries over, paused patients still run OnTurnEnd triggers, Team Assessment
     /// isn't wasted, the final shift has no extra arrival and no last decay, the new paging costs and price terms,
     /// the GameConfig fallbacks and the focus experiment's copy limit.
@@ -36,7 +36,7 @@ namespace ChiefComplaint.Sim.Tests
         // ------------------------------------------------------------------ 1. mid-shift draws
 
         [Fact]
-        public void DrawCards_without_reshuffle_leaves_the_discard_pile_alone()
+        public void DrawCards_mid_shift_reshuffles_the_discard_pile_into_an_empty_draw_pile()
         {
             var g = Start(Content(new[] { Diagnose(1) }, Patient(stability: 50)));
             Assert.Empty(g.DrawPile); // the one-card deck is all in hand
@@ -44,18 +44,17 @@ namespace ChiefComplaint.Sim.Tests
             g.DiscardPile.Add(discarded);
             int hand = g.Hand.Count;
 
-            g.DrawCards(1, reshuffleDiscard: false);
-            Assert.Equal(hand, g.Hand.Count);
-            Assert.Equal(new[] { discarded }, g.DiscardPile);
-
-            g.DrawCards(1); // the start-of-shift draw does reshuffle
+            g.DrawCards(1); // On Shift rules: every draw may reshuffle the discard pile
             Assert.Equal(hand + 1, g.Hand.Count);
             Assert.Contains(discarded, g.Hand);
             Assert.Empty(g.DiscardPile);
+
+            g.DrawCards(1); // both piles empty: nothing to draw
+            Assert.Equal(hand + 1, g.Hand.Count);
         }
 
         [Fact]
-        public void Card_draw_mid_shift_does_not_reshuffle_but_the_next_hand_does()
+        public void Card_draw_mid_shift_reshuffles_the_discard_but_never_the_played_card()
         {
             CardDef drawer = Doctor();
             drawer.CardsToDraw = 1;
@@ -64,10 +63,13 @@ namespace ChiefComplaint.Sim.Tests
             g.DiscardPile.Add(discarded);
 
             Assert.True(g.PlayCard(drawer, null));
-            Assert.Empty(g.Hand);
-            Assert.Contains(discarded, g.DiscardPile);
+            Assert.Equal(new[] { discarded }, g.Hand);       // the mid-shift draw reshuffled the discard pile
+            Assert.Equal(new[] { drawer }, g.OnShiftPile);   // the played card waits On Shift
+            Assert.Empty(g.DiscardPile);
+            Assert.Empty(g.DrawPile);
 
             EndShiftAndSkipResearchDevelopment(g);
+            Assert.Empty(g.OnShiftPile);
             Assert.Contains(discarded, g.Hand);
             Assert.Contains(drawer, g.Hand);
         }
@@ -96,7 +98,8 @@ namespace ChiefComplaint.Sim.Tests
 
             Assert.Equal(2, plays);
             Assert.Empty(g.Hand);
-            Assert.Equal(2, g.DiscardPile.Count);
+            Assert.Equal(2, g.OnShiftPile.Count);
+            Assert.Empty(g.DiscardPile);
         }
 
         // ------------------------------------------------------------------ 2. Reputation gate counts effect losses

@@ -125,6 +125,7 @@ namespace ChiefComplaint.ResearchDevelopment
                 buffer.AddRange(DeckManager.Instance.drawPile);
                 buffer.AddRange(DeckManager.Instance.discardPile);
                 buffer.AddRange(DeckManager.Instance.handData);
+                buffer.AddRange(DeckManager.Instance.onShiftPile);
             }
         }
 
@@ -339,6 +340,12 @@ namespace ChiefComplaint.ResearchDevelopment
                 {
                     DeckManager.Instance.handData.Remove(baseCard);
                     DeckManager.Instance.handData.Add(baseCard.upgradesTo);
+                }
+                else if (DeckManager.Instance.onShiftPile.Contains(baseCard))
+                {
+                    // Between shifts this pile is empty; kept so an upgrade can never lose a card.
+                    int at = DeckManager.Instance.onShiftPile.IndexOf(baseCard);
+                    DeckManager.Instance.onShiftPile[at] = baseCard.upgradesTo;
                 }
 
                 Debug.Log($"Upgraded {baseCard.cardName} to {baseCard.upgradesTo.cardName} for {cost} Funding!");

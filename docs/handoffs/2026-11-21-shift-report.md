@@ -67,7 +67,7 @@ When the player presses End Shift, show a dialog listing the patients cured that
 
 ## Audit reasons (lead, 2026-11-21)
 - `ShiftReport.AuditFindings` / `AddAuditFinding` (`AuditFinding`: patient name, reason, Red Tape). `IntakeForm.DescribeFault(chart)` gives the plain-English reason, and `IntakeManager` records one finding per faulty admission (and clears them at game over).
-- The dialog lists each finding under the audit line ("You admitted faulty paperwork:"). Row text now uses Truncate instead of Ellipsis, because LiberationSans SDF has no ellipsis glyph and Ellipsis logged a warning.
+- The dialog lists each finding under the audit line ("You admitted incorrect paperwork:"). Row text now uses Truncate instead of Ellipsis, because LiberationSans SDF has no ellipsis glyph and Ellipsis logged a warning.
 - Checked in play mode with two faulty Walk-Ins (age mismatch and unsigned consent).
 - **Referrals (lead):** `ReferralRecord` (name, `FaultCaught`, `Reason`, `ReputationLost`), `ShiftReport.Referrals`, `AddReferral` and `ReferralReputationLost`; `HasContent` now includes referrals. `IntakeManager.Refer` keeps a list during the shift and adds it to the report at End Shift (before the audit), clearing it at game over. The dialog shows a "Referred out:" section (green when a fault was caught, with the reason on the next line; orange with the Reputation lost for a genuine patient), and the totals line shows net Reputation (cures minus referral losses).
 

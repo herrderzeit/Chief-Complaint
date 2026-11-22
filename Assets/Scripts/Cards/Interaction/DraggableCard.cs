@@ -352,8 +352,8 @@ namespace ChiefComplaint.Cards.Interaction
                 {
                     if (!rngFailed && cardData.cardsToDraw > 0 && DeckManager.Instance != null)
                     {
-                        DeckManager.Instance.DrawCards(cardData.cardsToDraw, reshuffleDiscard: false);
-                        GameFeedback.ShowAt(GameFeedback.Cards(cardData.cardsToDraw), GetMouseWorldPosition(), GameFeedback.CardColour);
+                        int drawn = DeckManager.Instance.DrawCards(cardData.cardsToDraw);
+                        GameFeedback.ShowDrawResult(cardData.cardsToDraw, drawn, GetMouseWorldPosition());
                     }
 
                     GameManager.Instance.SpendAP(cardData.apCost);
@@ -363,11 +363,13 @@ namespace ChiefComplaint.Cards.Interaction
                         GameManager.Instance.SpendReputation(cardData.reputationCost);
                         GameFeedback.ShowAt($"-{cardData.reputationCost} Rep", GetMouseWorldPosition(), GameFeedback.WarningColour);
                     }
-                    OnCardPlayed?.Invoke(cardData, GetMouseWorldPosition());
-                    
+                    // The card goes On Shift before OnCardPlayed, so listeners (e.g. the Team Assessment pair in the
+                    // On Shift row) already see it there.
+                    Vector3 playedAt = GetMouseWorldPosition();
                     if (HandView.Instance != null) HandView.Instance.RemoveCardVisual(gameObject);
-                    if (DeckManager.Instance != null) DeckManager.Instance.RemoveCardFromHand(cardData, !cardData.exhaustsOnUse);
-                    
+                    if (DeckManager.Instance != null) DeckManager.Instance.PlayCardFromHand(cardData, cardData.exhaustsOnUse);
+                    OnCardPlayed?.Invoke(cardData, playedAt);
+
                     return;
                 }
             }

@@ -139,7 +139,7 @@ namespace ChiefComplaint.Intake
             int reputationLost = 0;
             if (form.HasDocumentFault)
             {
-                GameFeedback.ShowAt("Faulty documents caught", position, GameFeedback.CareColour);
+                GameFeedback.ShowAt("Incorrect documents caught", position, GameFeedback.CareColour);
             }
             else
             {

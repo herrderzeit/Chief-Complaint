@@ -89,40 +89,40 @@ namespace ChiefComplaint.Tests.EditMode
         }
 
         [Test]
-        public void DrawCards_WithoutReshuffle_DrawsNothingFromAnEmptyDrawPile()
+        public void DrawCards_MidShift_ReshufflesTheDiscardIntoAnEmptyDrawPile()
         {
             LeaveEmptyDrawPileAndFullDiscard();
 
-            deckManager.DrawCards(1, reshuffleDiscard: false);
+            int drawn = deckManager.DrawCards(1);
 
-            Assert.AreEqual(0, deckManager.handData.Count, "A mid-shift draw must not pull the discard pile back in.");
-            Assert.AreEqual(10, deckManager.discardPile.Count, "The discard pile must be left untouched.");
-            Assert.AreEqual(0, deckManager.drawPile.Count);
-        }
-
-        [Test]
-        public void DrawCards_DefaultReshufflesTheDiscardIntoAnEmptyDrawPile()
-        {
-            LeaveEmptyDrawPileAndFullDiscard();
-
-            deckManager.DrawCards(1);
-
-            Assert.AreEqual(1, deckManager.handData.Count, "The start-of-shift draw reshuffles the discard pile.");
+            Assert.AreEqual(1, drawn, "Every draw may reshuffle the discard pile into an empty draw pile.");
+            Assert.AreEqual(1, deckManager.handData.Count);
             Assert.AreEqual(9, deckManager.drawPile.Count);
             Assert.AreEqual(0, deckManager.discardPile.Count);
         }
 
         [Test]
-        public void DrawCards_WithoutReshuffle_StillDrawsWhatIsLeftInTheDrawPile()
+        public void DrawCards_TakesWhatIsLeftInTheDrawPile_ThenReshufflesTheDiscard()
         {
             deckManager.InitializeDeck();
             deckManager.DrawCards(8);
             deckManager.DiscardHand();
 
-            deckManager.DrawCards(5, reshuffleDiscard: false);
+            int drawn = deckManager.DrawCards(5);
 
-            Assert.AreEqual(2, deckManager.handData.Count, "Only the 2 cards left in the draw pile can be drawn.");
-            Assert.AreEqual(8, deckManager.discardPile.Count);
+            Assert.AreEqual(5, drawn, "2 from the draw pile, then 3 from the reshuffled discard pile.");
+            Assert.AreEqual(5, deckManager.handData.Count);
+            Assert.AreEqual(5, deckManager.drawPile.Count + deckManager.discardPile.Count, "The other 5 cards stay in the deck.");
+            Assert.AreEqual(0, deckManager.discardPile.Count, "The discard pile is shuffled in as a whole.");
+        }
+
+        [Test]
+        public void DrawCards_ReturnsTheNumberDrawn()
+        {
+            deckManager.InitializeDeck();
+
+            Assert.AreEqual(5, deckManager.DrawCards(5));
+            Assert.AreEqual(0, deckManager.DrawCards(0));
         }
 
         [Test]

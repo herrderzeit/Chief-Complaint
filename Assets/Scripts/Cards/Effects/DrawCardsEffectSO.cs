@@ -25,8 +25,8 @@ namespace ChiefComplaint.Cards.Effects
                 return true;
             }
 
-            DeckManager.Instance.DrawCards(cardsToDraw, reshuffleDiscard: false);
-            GameFeedback.ShowAt(GameFeedback.Cards(cardsToDraw), mousePos, GameFeedback.CardColour);
+            int drawn = DeckManager.Instance.DrawCards(cardsToDraw);
+            GameFeedback.ShowDrawResult(cardsToDraw, drawn, mousePos);
             return true;
         }
     }

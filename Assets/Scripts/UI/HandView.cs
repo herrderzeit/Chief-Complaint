@@ -145,7 +145,9 @@ namespace ChiefComplaint.UI
                 {
                     Vector3 viewportPos = cam.ScreenToViewportPoint(GameInput.PointerScreenPosition);
                     shouldLift = viewportPos.y < liftTriggerHeight && viewportPos.y >= 0f
-                              && viewportPos.x > liftTriggerSideMargin && viewportPos.x < 1f - liftTriggerSideMargin;
+                              && viewportPos.x > liftTriggerSideMargin && viewportPos.x < 1f - liftTriggerSideMargin
+                              // The On Shift row sits inside the lift band: stay down while it is being pointed at.
+                              && !OnShiftRow.ContainsPointer(GameInput.PointerWorldPosition(cam));
                 }
             }
 

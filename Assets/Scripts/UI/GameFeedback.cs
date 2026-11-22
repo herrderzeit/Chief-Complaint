@@ -51,5 +51,19 @@ namespace ChiefComplaint.UI
 
         /// <summary>"+1 Card" / "+2 Cards".</summary>
         public static string Cards(int n) => $"+{n} Card{(n == 1 ? "" : "s")}";
+
+        /// <summary>Shown when a draw finds no card: the rest of the deck is in the hand or On Shift.</summary>
+        public const string NoCardDrawn = "All staff on shift: no card drawn";
+
+        /// <summary>
+        /// Shows what a mid-shift draw really gave: "+N Cards" for what was drawn, and a warning when every other card
+        /// was already in the hand or On Shift (played cards only rejoin the deck at End Shift), so it never looks like a bug.
+        /// </summary>
+        public static void ShowDrawResult(int requested, int drawn, Vector3 worldPosition)
+        {
+            if (drawn > 0) ShowAt(Cards(drawn), worldPosition, CardColour);
+            if (drawn < requested)
+                WarnAt(drawn == 0 ? NoCardDrawn : "All staff on shift", worldPosition + Vector3.up * 0.6f);
+        }
     }
 }

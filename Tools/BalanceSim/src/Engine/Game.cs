@@ -37,6 +37,8 @@ namespace ChiefComplaint.Sim.Engine
         public readonly List<CardDef> DrawPile = new List<CardDef>();
         public readonly List<CardDef> Hand = new List<CardDef>();
         public readonly List<CardDef> DiscardPile = new List<CardDef>();
+        /// <summary>Mirrors <c>DeckManager.onShiftPile</c>: cards played this shift, back in the discard pile at End Shift.</summary>
+        public readonly List<CardDef> OnShiftPile = new List<CardDef>();
         private readonly List<CardDef> redTapeDrawPile = new List<CardDef>();
 
         // Board (BoardManager / PatientDeckManager)
@@ -92,8 +94,8 @@ namespace ChiefComplaint.Sim.Engine
         public int BestDoctorTierThisShift => bestDoctorTier;
         public int BestNurseTierThisShift => bestNurseTier;
 
-        /// <summary>Every card the player owns right now (draw + discard + hand).</summary>
-        public IEnumerable<CardDef> OwnedCards => DrawPile.Concat(DiscardPile).Concat(Hand);
+        /// <summary>Every card the player owns right now (draw + discard + hand + On Shift).</summary>
+        public IEnumerable<CardDef> OwnedCards => DrawPile.Concat(DiscardPile).Concat(Hand).Concat(OnShiftPile);
 
         public string EscalationPhase => TraumaFlightsUnlocked ? "Trauma Flights" : AmbulancesUnlocked ? "Ambulances" : "Walk-Ins";
 
@@ -368,11 +370,11 @@ namespace ChiefComplaint.Sim.Engine
             if (card.Effects.Count == 0 && target == null) applied = true;
             if (!applied) return false;
 
-            if (!rngFailed && card.CardsToDraw > 0) DrawCards(card.CardsToDraw, reshuffleDiscard: false);
+            if (!rngFailed && card.CardsToDraw > 0) DrawCards(card.CardsToDraw);
             SpendAP(card.ApCost);
             if (card.ReputationCost > 0 && !rngFailed) SpendReputation(card.ReputationCost, "card:" + card.Name);
             Hand.Remove(card);
-            if (!card.ExhaustsOnUse) DiscardPile.Add(card);
+            if (!card.ExhaustsOnUse) OnShiftPile.Add(card);
             observer?.OnCardPlayed(this, card, target);
             if (!IsOver) HandleSynergy(card);
             NotifyIfOver();
@@ -444,6 +446,7 @@ namespace ChiefComplaint.Sim.Engine
             int redTape = faultyAdmissionsThisShift * Config.IntakeRedTapePerFaultyAdmission;
             faultyAdmissionsThisShift = 0;
             for (int i = 0; i < redTape; i++) SpawnRandomRedTape(false);
+            ClockOffStaff();
             DiscardHand();
             Restock();
         }
@@ -523,7 +526,7 @@ namespace ChiefComplaint.Sim.Engine
                     }
                     return true;
                 case DrawCardsEffect d:
-                    if (!rngFailed) DrawCards(d.Amount, reshuffleDiscard: false);
+                    if (!rngFailed) DrawCards(d.Amount);
                     return true;
                 case DiagnoseEffect d:
                     return TryDiagnoseNext(target, d.MaxTier, rngFailed);
@@ -733,7 +736,7 @@ namespace ChiefComplaint.Sim.Engine
                     case TriggerEffect.LoseAP: SpendAP(Math.Max(0, t.Value)); break;
                     case TriggerEffect.GainReputation: AddReputation(Math.Max(0, t.Value), source); break;
                     case TriggerEffect.LoseReputation: SpendReputation(Math.Max(0, t.Value), source); break;
-                    case TriggerEffect.DrawCard: DrawCards(Math.Max(0, t.Value), reshuffleDiscard: false); break;
+                    case TriggerEffect.DrawCard: DrawCards(Math.Max(0, t.Value)); break;
                     case TriggerEffect.ChangeStability: ApplyStabilisation(p, t.Value); break;
                     case TriggerEffect.AddCardToDiscard:
                         if (t.CardReference != null) DiscardPile.Add(t.CardReference);
@@ -906,7 +909,8 @@ namespace ChiefComplaint.Sim.Engine
 
         private void HandleSynergy(CardDef card)
         {
-            if (synergyUsedThisShift) return;
+            // An exhausted card never goes On Shift, so it can't join the team (mirrors StaffSynergyManager).
+            if (synergyUsedThisShift || card.ExhaustsOnUse) return;
             if (card.HasTag(CardTag.Doctor)) bestDoctorTier = Math.Max(bestDoctorTier, card.PowerTier);
             if (card.HasTag(CardTag.Nurse)) bestNurseTier = Math.Max(bestNurseTier, card.PowerTier);
             if (bestDoctorTier == 0 || bestNurseTier == 0) return;
@@ -973,13 +977,14 @@ namespace ChiefComplaint.Sim.Engine
         private void UpgradeCard(CardDef card)
         {
             if (Phase != Phase.ResearchDevelopment || card.Upgrade == null) return;
-            if (!DrawPile.Contains(card) && !DiscardPile.Contains(card) && !Hand.Contains(card)) return;
+            if (!DrawPile.Contains(card) && !DiscardPile.Contains(card) && !Hand.Contains(card) && !OnShiftPile.Contains(card)) return;
             if (!CanPayTokens(card) || !TrySpendFunding(card.UpgradeCost, "upgrade")) return;
             PayTokens(card);
             // The upgraded copy is appended to the same pile (so in the draw pile it goes to the bottom).
             if (DrawPile.Remove(card)) DrawPile.Add(card.Upgrade);
             else if (DiscardPile.Remove(card)) DiscardPile.Add(card.Upgrade);
             else if (Hand.Remove(card)) Hand.Add(card.Upgrade);
+            else if (OnShiftPile.Remove(card)) OnShiftPile.Add(card.Upgrade);
             observer?.OnPurchase(this, "upgrade:" + card.Name, card, card.UpgradeCost);
         }
 
@@ -1052,14 +1057,17 @@ namespace ChiefComplaint.Sim.Engine
         // Deck (DeckManager)
         // =====================================================================
 
-        /// <summary>Mirrors <c>DeckManager.DrawCards</c>: only the start-of-shift hand reshuffles the discard pile.</summary>
-        public void DrawCards(int amount, bool reshuffleDiscard = true)
+        /// <summary>
+        /// Mirrors <c>DeckManager.DrawCards</c>: any draw reshuffles the discard pile into an empty draw pile. Cards played
+        /// this shift are On Shift, not in the discard pile, so each card works at most once per shift (no draw loops).
+        /// </summary>
+        public void DrawCards(int amount)
         {
             for (int i = 0; i < amount; i++)
             {
                 if (DrawPile.Count == 0)
                 {
-                    if (!reshuffleDiscard || DiscardPile.Count == 0) return;
+                    if (DiscardPile.Count == 0) return;
                     DrawPile.AddRange(DiscardPile);
                     DiscardPile.Clear();
                     Shuffle(DrawPile);
@@ -1068,6 +1076,13 @@ namespace ChiefComplaint.Sim.Engine
                 DrawPile.RemoveAt(0);
                 Hand.Add(card);
             }
+        }
+
+        /// <summary>Mirrors <c>DeckManager.ClockOffStaff</c>: End Shift returns the On Shift cards to the discard pile.</summary>
+        private void ClockOffStaff()
+        {
+            DiscardPile.AddRange(OnShiftPile);
+            OnShiftPile.Clear();
         }
 
         private void DiscardHand()
@@ -1098,7 +1113,8 @@ namespace ChiefComplaint.Sim.Engine
         {
             int cleansed = DiscardPile.RemoveAll(c => c.Type == CardType.RedTape)
                          + DrawPile.RemoveAll(c => c.Type == CardType.RedTape)
-                         + Hand.RemoveAll(c => c.Type == CardType.RedTape);
+                         + Hand.RemoveAll(c => c.Type == CardType.RedTape)
+                         + OnShiftPile.RemoveAll(c => c.Type == CardType.RedTape);
             if (cleansed > 0 && repPerCard > 0) AddReputation(repPerCard * cleansed, "cleanse");
         }
 

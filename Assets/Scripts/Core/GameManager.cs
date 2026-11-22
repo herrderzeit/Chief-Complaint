@@ -318,7 +318,11 @@ namespace ChiefComplaint.Core
             }
 
             SetPhase(GamePhase.ResearchDevelopment);
-            if (DeckManager.Instance != null) DeckManager.Instance.DiscardHand();
+            if (DeckManager.Instance != null)
+            {
+                DeckManager.Instance.ClockOffStaff();
+                DeckManager.Instance.DiscardHand();
+            }
 
             // Raised after the phase change, so the intake audit is already in the report. The report comes first:
             // while its dialog is open R&D waits, and its Continue button calls ContinueToResearchDevelopment.
@@ -330,7 +334,14 @@ namespace ChiefComplaint.Core
             finally
             {
                 // Even if a listener throws, the player must never be left with no R&D and no report.
-                if (!ShiftReportDialog.IsOpen) ContinueToResearchDevelopment();
+                if (!ShiftReportDialog.IsOpen)
+                {
+                    // With nothing to report, let the On Shift cards finish clocking off before R&D covers the board.
+                    // ContinueToResearchDevelopment re-checks the phase, so a game over in the meantime cancels it.
+                    float clockOff = Application.isPlaying ? OnShiftRow.ClockOffSeconds : 0f;
+                    if (clockOff > 0f) Invoke(nameof(ContinueToResearchDevelopment), clockOff);
+                    else ContinueToResearchDevelopment();
+                }
             }
         }
 

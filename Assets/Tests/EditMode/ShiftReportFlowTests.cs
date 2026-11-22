@@ -330,6 +330,56 @@ namespace ChiefComplaint.Tests.EditMode
             Assert.AreEqual(2, researchDevelopmentOpens);
         }
 
+        // ------------------------------------------------------------------ On Shift pile
+
+        [Test]
+        public void EndShift_ClocksOffTheStaffBeforeTheReport()
+        {
+            var deck = NewComponent<DeckManager>("ShiftReportFlowTestsDeckManager");
+            deck.startingDeck = new List<ActionCardSO>();
+            deck.redTapePool = new List<ActionCardSO>();
+            Override(deck);
+            var played = new List<ActionCardSO>();
+            for (int i = 0; i < 3; i++)
+            {
+                var card = ScriptableObject.CreateInstance<ActionCardSO>();
+                card.name = "Played " + i;
+                created.Add(card);
+                played.Add(card);
+                deck.AddCardToHand(card);
+                deck.PlayCardFromHand(card, exhausts: false);
+            }
+            var held = ScriptableObject.CreateInstance<ActionCardSO>();
+            held.name = "Held";
+            created.Add(held);
+            deck.AddCardToHand(held);
+            Assume.That(deck.onShiftPile.Count, Is.EqualTo(3), "Fixture error: three cards should be On Shift.");
+
+            int onShiftAtReport = -1;
+            List<ActionCardSO> discardAtReport = null;
+            System.Action<ShiftReport> check = _ =>
+            {
+                onShiftAtReport = deck.onShiftPile.Count;
+                discardAtReport = new List<ActionCardSO>(deck.discardPile);
+            };
+            gm.OnShiftReportReady += check;
+            try
+            {
+                gm.EnterResearchDevelopment();
+            }
+            finally
+            {
+                gm.OnShiftReportReady -= check;
+            }
+
+            Assert.AreEqual(0, onShiftAtReport, "The staff should clock off before the shift report is raised.");
+            Assert.IsNotNull(discardAtReport, "The shift report should have been raised.");
+            CollectionAssert.IsSubsetOf(played, discardAtReport, "The On Shift cards should be in the discard pile by the report.");
+            CollectionAssert.Contains(discardAtReport, held, "The hand is discarded too.");
+            Assert.AreEqual(4, discardAtReport.Count);
+            Assert.AreEqual(0, deck.handData.Count);
+        }
+
         // ------------------------------------------------------------------ Victory
 
         [Test]

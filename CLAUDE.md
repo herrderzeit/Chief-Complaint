@@ -61,6 +61,8 @@ The enums `ActionCardType` and `CardTag` are in the **global** namespace (`Actio
 
 **Economy:** Reputation is life (0 ends the run); Activity Funding is earned by curing patients and spent in the R&D market and on upgrades.
 
+**Deck piles:** draw, hand, discard and **On Shift**. A played card goes On Shift (`DeckManager.PlayCardFromHand`) until End Shift (`ClockOffStaff`). Any draw may reshuffle the discard pile, but never On Shift cards, so each card works at most once per shift: this is the guard against "+AP, draw" loops. Team Assessment starts when the player clicks the ready Doctor and Nurse pair in the On Shift row (`StaffSynergyManager.TryBeginTeamAssessment`).
+
 ## Engineering rules
 - SOLID, decoupled managers; prefer `System.Action` events over direct references; keep data, logic and presentation separate.
 - New card behaviour is a new `CardEffectSO` subclass, not a branch in a manager. Runtime state lives in managers, never in SO assets.

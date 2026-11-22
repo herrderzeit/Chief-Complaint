@@ -44,6 +44,9 @@ namespace ChiefComplaint.UI
         private static readonly Color WarnColour = new Color(1f, 0.62f, 0.25f, 1f);
         private static readonly Color DividerColour = new Color(1f, 1f, 1f, 0.15f);
 
+        /// <summary>Seconds the report takes to fade in once the clock-off animation has finished.</summary>
+        private const float FadeInSeconds = 0.2f;
+
         private const string NoDischarges = "No patients were discharged this shift.";
         private const string FastNote = "Fast stabilisation +1";
         private const string BarelyNote = "Barely stable -1"; // ASCII hyphen: the default TMP font may lack U+2212.
@@ -71,6 +74,10 @@ namespace ChiefComplaint.UI
         private GameManager subscribedManager;
 
         private GameObject backdrop;
+        private CanvasGroup backdropGroup;
+        // While the On Shift cards fly to the discard pile the report is open (R&D waits) but not yet visible.
+        private float revealAt;
+        private bool revealing;
         private RectTransform box, viewport, content, divider;
         private ScrollRect scrollRect;
         private TextMeshProUGUI titleText, emptyText, totalsText, auditText;
@@ -213,7 +220,62 @@ namespace ChiefComplaint.UI
 
             // Enter is UI Submit: never leave a button (ours or R&D's) selected, or a key press would click it.
             ClearSelection();
-            OnShown?.Invoke();
+
+            // Open at once (so GameManager holds R&D back) but appear only after the On Shift cards have clocked off.
+            // EditMode has no frames to wait for, so it appears straight away there.
+            float delay = Application.isPlaying ? OnShiftRow.ClockOffSeconds : 0f;
+            if (delay > 0f)
+            {
+                SetVisible(0f, false);
+                revealAt = Time.unscaledTime + delay;
+                revealing = true;
+            }
+            else
+            {
+                Reveal(Application.isPlaying);
+            }
+        }
+
+        private void Update()
+        {
+            if (!revealing || !IsOpen) return;
+            float t = (Time.unscaledTime - revealAt) / FadeInSeconds;
+            if (t < 0f) return;
+            // First visible frame after the clock-off wait: the audio hook.
+            if (backdropGroup.alpha == 0f) OnShown?.Invoke();
+            if (t >= 1f)
+            {
+                revealing = false;
+                SetVisible(1f, true);
+                return;
+            }
+            // Fading: visible, but Continue only works once it is fully shown.
+            SetVisible(Mathf.Max(t, 0.01f), false);
+        }
+
+        /// <summary>Starts showing the report: a short fade in play mode, at once otherwise.</summary>
+        private void Reveal(bool fade)
+        {
+            OnShown?.Invoke(); // the moment it starts to appear, so audio can sync to it
+            if (fade)
+            {
+                SetVisible(0.01f, false);
+                revealAt = Time.unscaledTime;
+                revealing = true;
+            }
+            else
+            {
+                revealing = false;
+                SetVisible(1f, true);
+            }
+        }
+
+        /// <summary>Alpha and clickability of the whole report. It always blocks raycasts while open, even when hidden.</summary>
+        private void SetVisible(float alpha, bool interactable)
+        {
+            backdropGroup.alpha = alpha;
+            backdropGroup.interactable = interactable;
+            backdropGroup.blocksRaycasts = true;
         }
 
         /// <summary>The Continue to R&amp;D button: closes the report, then R&amp;D (R&amp;D) panel opens.</summary>
@@ -227,7 +289,9 @@ namespace ChiefComplaint.UI
         {
             if (!IsOpen) return;
             IsOpen = false;
+            revealing = false;
             backdrop.SetActive(false);
+            SetVisible(1f, true);
             ClearSelection();
             OnClosed?.Invoke();
         }
@@ -318,6 +382,7 @@ namespace ChiefComplaint.UI
 
             // Full-screen dim backdrop: its Image is a raycast target, so it swallows clicks meant for R&D.
             backdrop = RuntimeUIBuilder.CreateBackdrop(canvasGO.transform, 0.65f);
+            backdropGroup = backdrop.AddComponent<CanvasGroup>();
             box = RuntimeUIBuilder.CreateBox(backdrop.transform, new Vector2(BoxWidth, 400f));
 
             titleText = RuntimeUIBuilder.MakeText(box, "Title", 32, Vector2.zero, new Vector2(BoxWidth - 40f, TitleHeight), "", FontStyles.Bold, TextColour);
@@ -451,7 +516,7 @@ namespace ChiefComplaint.UI
                     if (r.FaultCaught)
                     {
                         auditBuilder.Append("<color=").Append(CaughtColour).Append("><b>").Append(r.PatientName)
-                            .Append("</b>: faulty documents caught (no penalty)</color>")
+                            .Append("</b>: incorrect documents caught (no penalty)</color>")
                             .Append("\n<size=85%><color=").Append(HeadingColour).Append(">").Append(r.Reason).Append("</color></size>");
                     }
                     else
@@ -467,7 +532,7 @@ namespace ChiefComplaint.UI
             if (auditBuilder.Length > 0) auditBuilder.Append('\n');
             auditBuilder.Append("Intake Audit: ").Append(report.AuditRedTape).Append(" Red Tape added to your discard pile");
             var findings = report.AuditFindings;
-            if (findings.Count > 0) auditBuilder.Append("\n<size=95%><color=#C9D3DE>You admitted faulty paperwork:</color></size>");
+            if (findings.Count > 0) auditBuilder.Append("\n<size=95%><color=#C9D3DE>You admitted incorrect paperwork:</color></size>");
             for (int i = 0; i < findings.Count; i++)
             {
                 auditBuilder.Append("\n<size=95%><b>").Append(findings[i].PatientName).Append("</b>: ")

@@ -640,7 +640,12 @@ namespace ChiefComplaint.Cards.Views
                             if (GameManager.Instance != null) GameManager.Instance.SpendReputation(amount);
                             break;
                         case PatientTriggerEffect.DrawCard:
-                            if (DeckManager.Instance != null) DeckManager.Instance.DrawCards(amount, reshuffleDiscard: false);
+                            if (DeckManager.Instance != null)
+                            {
+                                int drawn = DeckManager.Instance.DrawCards(amount);
+                                // Only speak up when the deck ran out; a successful trigger draw stays quiet as before.
+                                if (drawn < amount) GameFeedback.WarnAt(GameFeedback.NoCardDrawn, transform.position);
+                            }
                             break;
                         case PatientTriggerEffect.ChangeStability:
                             ApplyStabilisation(trigger.effectValue);

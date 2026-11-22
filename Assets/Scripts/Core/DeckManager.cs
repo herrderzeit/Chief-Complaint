@@ -30,11 +30,20 @@ namespace ChiefComplaint.Core
         // Runtime Piles Events
         public event System.Action<int> OnDeckCountChanged;
         public event System.Action<int> OnDiscardCountChanged;
+        /// <summary>Raised whenever the On Shift pile changes (a card played, or the staff clocking off at End Shift).</summary>
+        public event System.Action<IReadOnlyList<ActionCardSO>> OnOnShiftChanged;
+        /// <summary>Raised at End Shift just before the On Shift cards move to the discard pile (then OnOnShiftChanged reports it empty).</summary>
+        public event System.Action<IReadOnlyList<ActionCardSO>> OnStaffClockingOff;
 
         [Header("Runtime Piles")]
         public List<ActionCardSO> drawPile = new List<ActionCardSO>();
         public List<ActionCardSO> handData = new List<ActionCardSO>();
         public List<ActionCardSO> discardPile = new List<ActionCardSO>();
+        [Tooltip("Cards played this shift. They join the discard pile only at End Shift, so a mid-shift reshuffle can't bring them back (no draw loops).")]
+        public List<ActionCardSO> onShiftPile = new List<ActionCardSO>();
+
+        /// <summary>Cards played this shift, in play order.</summary>
+        public IReadOnlyList<ActionCardSO> OnShiftPile => onShiftPile;
 
         /// <summary>
         /// Builds and shuffles the draw pile and draws the opening hand.
@@ -48,6 +57,11 @@ namespace ChiefComplaint.Core
         public void InitializeDeck()
         {
             drawPile.Clear();
+            if (onShiftPile.Count > 0)
+            {
+                onShiftPile.Clear();
+                OnOnShiftChanged?.Invoke(onShiftPile);
+            }
             InitializeRedTapeDeck();
             drawPile.AddRange(startingDeck);
             ShufflePile(drawPile);
@@ -96,7 +110,7 @@ namespace ChiefComplaint.Core
             }
         }
 
-        /// <summary>Removes every Red Tape card from the draw pile, hand and discard pile. Returns how many were removed.</summary>
+        /// <summary>Removes every Red Tape card from the draw pile, hand, discard pile and On Shift pile. Returns how many were removed.</summary>
         public int CleanseRedTape(int repBonusPerCard)
         {
             int totalCleansed = 0;
@@ -118,6 +132,18 @@ namespace ChiefComplaint.Core
                     totalCleansed++;
                 }
             }
+
+            bool onShiftChanged = false;
+            for (int i = onShiftPile.Count - 1; i >= 0; i--)
+            {
+                if (onShiftPile[i].cardType == ActionCardType.RedTape)
+                {
+                    onShiftPile.RemoveAt(i);
+                    totalCleansed++;
+                    onShiftChanged = true;
+                }
+            }
+            if (onShiftChanged) OnOnShiftChanged?.Invoke(onShiftPile);
 
             for (int i = handData.Count - 1; i >= 0; i--)
             {
@@ -144,17 +170,19 @@ namespace ChiefComplaint.Core
         }
 
         /// <summary>
-        /// Draws <paramref name="amount"/> cards into the hand. Only the start-of-shift hand may reshuffle the discard
-        /// pile into an empty draw pile; mid-shift draws (cards, effects, patient triggers) pass
-        /// <paramref name="reshuffleDiscard"/> false, so two "+AP, draw 1" cards can't draw each other forever.
+        /// Draws <paramref name="amount"/> cards into the hand, reshuffling the discard pile into an empty draw pile.
+        /// Cards played this shift sit in the On Shift pile until End Shift, so they are never reshuffled back mid-shift:
+        /// each card works at most once per shift and two "+AP, draw 1" cards can't draw each other forever.
         /// </summary>
-        public void DrawCards(int amount, bool reshuffleDiscard = true)
+        /// <returns>How many cards were actually drawn (fewer than <paramref name="amount"/> when every card is in hand or on shift).</returns>
+        public int DrawCards(int amount)
         {
+            int drawn = 0;
             for (int i = 0; i < amount; i++)
             {
                 if (drawPile.Count == 0)
                 {
-                    if (!reshuffleDiscard || discardPile.Count == 0) return;
+                    if (discardPile.Count == 0) break;
 
                     drawPile.AddRange(discardPile);
                     discardPile.Clear();
@@ -164,11 +192,13 @@ namespace ChiefComplaint.Core
                 ActionCardSO drawnCard = drawPile[0];
                 drawPile.RemoveAt(0);
                 handData.Add(drawnCard);
+                drawn++;
 
                 if (HandView.Instance != null) HandView.Instance.SpawnCardVisual(drawnCard);
             }
 
             NotifyDeckCounts();
+            return drawn;
         }
 
         public void AddCardToHand(ActionCardSO newCard)
@@ -192,6 +222,32 @@ namespace ChiefComplaint.Core
             }
             handData.Clear();
             if (HandView.Instance != null) HandView.Instance.ClearHandVisuals();
+            NotifyDeckCounts();
+        }
+
+        /// <summary>
+        /// A card was played from the hand: it goes On Shift until End Shift (or is gone for good when it exhausts on use).
+        /// </summary>
+        public void PlayCardFromHand(ActionCardSO cardData, bool exhausts)
+        {
+            if (!handData.Remove(cardData)) return;
+            if (!exhausts)
+            {
+                onShiftPile.Add(cardData);
+                OnOnShiftChanged?.Invoke(onShiftPile);
+            }
+            NotifyDeckCounts();
+        }
+
+        /// <summary>End Shift: everyone who worked this shift clocks off, and their cards join the discard pile.</summary>
+        public void ClockOffStaff()
+        {
+            if (onShiftPile.Count == 0) return;
+            // Raised first, while the pile still holds the cards, so the On Shift row can animate them to the discard pile.
+            OnStaffClockingOff?.Invoke(onShiftPile);
+            discardPile.AddRange(onShiftPile);
+            onShiftPile.Clear();
+            OnOnShiftChanged?.Invoke(onShiftPile);
             NotifyDeckCounts();
         }
 
