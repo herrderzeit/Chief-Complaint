@@ -5,10 +5,10 @@ using TMPro;
 using ChiefComplaint.Cards.Data;
 using ChiefComplaint.Cards.Views;
 
-namespace ChiefComplaint.StaffRoom
+namespace ChiefComplaint.ResearchDevelopment
 {
     /// <summary>
-    /// One pile in the staff room's supply room: the card (drawn with the shared UI action card), its Funding price,
+    /// One pile in R&amp;D's supply room: the card (drawn with the shared UI action card), its Funding price,
     /// how many copies are left and how many are in the cart. Clicking the card buys a copy; the undo button
     /// returns one. A locked pile shows the escalation stage that opens it.
     /// </summary>

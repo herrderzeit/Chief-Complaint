@@ -1,12 +1,20 @@
 # Unity project
 - Before editing any scene, prefab, or asset, run `unity status`. If an Editor is connected (state "ready"), drive it with `unity command <name>` instead of hand-editing .unity/.prefab/.asset YAML.
-- Run `unity command` to see which commands exist; don't assume names. Since Pipeline 0.9 commands are grouped: `unity command <group> <name>`. Examples: `editor status`, `editor.playmode start`/`stop`, `script eval_file --file`, `script recompile`, `test run`/`status`, `console get`, `capture game_view`, `editor invoke_menu --path`, `asset find`. List one group with `unity command --tag <tag>`.
-- Useful since 0.7–0.9:
-  - `editor.playmode set_run_in_background --enable true`: the game keeps running while Unity is unfocused.
+- The project uses **Unity CLI 1.0.1** and **Pipeline package 1.0.1**. Commands are grouped: `unity command <group> <name>`. Run `unity command` for the groups, `unity command <group>` for one group's commands, and `unity command <group> <name> --help` for a command's parameters; don't assume names. Examples: `editor status`, `editor.playmode start`/`stop`, `script eval --file`, `script recompile`, `test run`/`status`, `console get`, `capture game_view`, `editor invoke_menu --path`, `asset find`.
+- **Pipeline 1.0 breaking changes** (old spellings are refused, not redirected):
+  - Parameters are kebab-case: `--output-path`, `--dry-run`, `--filter-type`, `--async-tests`, `--since-session`. On/off switches are `--enabled`.
+  - `script eval_file` is gone: use `script eval --file <path>` (relative to the project root), or `script run --file` for a static entry point. `capture screenshot` is gone: use `capture game_view` / `capture scene_view` / `capture editor_window`.
+  - Old ungrouped names (e.g. `set_import_settings`) no longer resolve: use the grouped name (`asset set_import_settings`). `unity command --obsolete-command-names` maps old to new.
+  - `test run` defaults to `--mode editor`; `playmode` and `all` need `--async-tests true`, then poll `test status` (`--detail failures` or `summary` keeps the reply short). Replies use camelCase (`summary.total`, `results[].fullName`), and a failing run exits non-zero.
+  - Capture `--output-path` resolves from the project root, not `Assets/`: write screenshots outside `Assets/` (e.g. `Temp/shot.png`, or an absolute scratchpad path) so no `.meta` files appear.
+- Useful:
+  - `editor.playmode start` turns Run In Background on until play mode exits (pass `--run-in-background false` to keep the project's value), so the game keeps running while Unity is unfocused. It now fails if scripts have compile errors.
   - `job wait`: wait server-side for a condition instead of polling.
   - `runtime simulate_pointer` / `simulate_key`: real Input System clicks and drags in play mode.
   - `job batch`: many edits in one undoable transaction.
-  - `editor status` and `/api/status` report open modal dialogs, which block main-thread commands.
+  - `editor status` reports open modal dialogs, which block main-thread commands, plus the domain reload count and Auto Refresh.
+  - `console get --level error` returns only errors; `console status` gives the compile-failure flag and counts without pulling entries.
+  - `diagnostics profiler_*` and `diagnostics memory_snapshot` record and analyse Profiler captures.
 
 ## Unity skills (load with the Skill tool before the matching work)
 
@@ -21,8 +29,8 @@
 
 When briefing a subagent, name the `unity:` skill it should load for the task.
 
-**Caution:** `unity:unity-cli` documents the standalone CLI (e.g. `unity test <path>` launches a separate batch-mode Unity). While the Editor is open, use the live Editor commands instead (`unity command test run`, `unity command test status`, and so on; list them with `unity command --tag <tag>`), and never start a batch-mode Unity on this project.
-- If status won't connect, run `unity pipeline list` to check for Safe Mode (compile errors), then fix the C# and restart Unity.
+**Caution:** `unity:unity-cli` documents the standalone CLI (e.g. `unity test <path>` launches a separate batch-mode Unity). While the Editor is open, use the live Editor commands instead (`unity command test run`, `unity command test status`, and so on), and never start a batch-mode Unity on this project. The installed `unity:` skills predate Pipeline 1.0 in places (for example they still show `script eval_file` and snake_case flags): where a skill and `unity command <group> <name> --help` disagree, the live `--help` wins.
+- If status won't connect, run `unity pipeline editors` to check for Safe Mode (compile errors), then fix the C# and restart Unity. `unity status --until-ready` waits through domain reloads.
 - Only edit scene/asset files directly when no Editor is reachable, and say so.
 
 # You are the lead: CardEngineSpecialist
@@ -37,7 +45,7 @@ All gameplay code lives in `Assets/Scripts/` (assembly `GameScripts`, references
 |---|---|---|
 | `Core/` | `ChiefComplaint.Core` | `GameManager`, `DeckManager`, `PatientDeckManager`, `StaffSynergyManager` |
 | `Board/` | `ChiefComplaint.Board` | `BoardManager`, `BoardView`, `DepartmentSlot` |
-| `StaffRoom/` | `ChiefComplaint.StaffRoom` | `StaffRoomManager`, `DeckUpgradeManager`, `MarketCardView`, `SupplyRoom` |
+| `ResearchDevelopment/` | `ChiefComplaint.ResearchDevelopment` | `ResearchDevelopmentManager`, `DeckUpgradeManager`, `MarketCardView`, `SupplyRoom` |
 | `Cards/Data/` | `ChiefComplaint.Cards.Data` | `PatientCardSO`, `SymptomCardSO`, `ActionCardSO`, `CardTypeIconsSO` |
 | `Cards/Effects/` | `ChiefComplaint.Cards.Effects` | `CardEffectSO` base and one SO per effect (strategy pattern) |
 | `Cards/Views/` | `ChiefComplaint.Cards.Views` | `ActionCardView`, `PatientCardView`, `SymptomSubCardView`, `UI_ActionCardView` |
@@ -49,9 +57,11 @@ The enums `ActionCardType` and `CardTag` are in the **global** namespace (`Actio
 
 **Existing events (use these rather than inventing new ones):** `GameManager.OnAPChanged`, `OnReputationChanged`, `OnFundingChanged`, `OnShiftChanged`, `OnPhaseChanged(GamePhase)`; `DeckManager.OnDeckCountChanged`, `OnDiscardCountChanged`; `PatientDeckManager.OnPatientsCuredChanged`, `OnEscalationPhaseChanged`; `BoardManager.OnCodeBlueCountChanged`; `PatientCardView.OnDied`, `OnRemoved`, `OnStabilityChanged`; static `DraggableCard.OnCardDragStarted`, `OnCardDragEnded`, `OnCardPlayed`.
 
-**Shift flow:** End Shift → `GameManager.EnterStaffRoom` (resolves surgeries, discards hand) → `StaffRoomManager.OpenStaffRoom` → purchases / upgrades → `StaffRoomManager.CloseStaffRoomAndStartShift` → `GameManager.StartNewShift`.
+**Shift flow:** End Shift → `GameManager.EnterResearchDevelopment` (resolves surgeries, discards hand, raises `OnShiftReportReady`) → the shift report dialog, when there is anything to report → Continue to R&D → `GameManager.ContinueToResearchDevelopment` → `ResearchDevelopmentManager.OpenResearchDevelopment` → purchases / upgrades → `ResearchDevelopmentManager.CloseResearchDevelopmentAndStartShift` → `GameManager.StartNewShift`.
 
-**Economy:** Reputation is life (0 ends the run); Activity Funding is earned by curing patients and spent in the staff room market and on upgrades.
+**Economy:** Reputation is life (0 ends the run); Activity Funding is earned by curing patients and spent in the R&D market and on upgrades.
+
+**Deck piles:** draw, hand, discard and **On Shift**. A played card goes On Shift (`DeckManager.PlayCardFromHand`) until End Shift (`ClockOffStaff`). Any draw may reshuffle the discard pile, but never On Shift cards, so each card works at most once per shift: this is the guard against "+AP, draw" loops. Team Assessment starts when the player clicks the ready Doctor and Nurse pair in the On Shift row (`StaffSynergyManager.TryBeginTeamAssessment`).
 
 ## Engineering rules
 - SOLID, decoupled managers; prefer `System.Action` events over direct references; keep data, logic and presentation separate.
@@ -71,7 +81,7 @@ You lead; the specialists are subagents in `.claude/agents/`. Delegate with the 
 |---|---|---|
 | **cc-card-engine-specialist** (you) | All other C#: managers, effects, SO definitions, card views, interaction, `Tools/BalanceSim` | Logic, schema, events, the shift loop, economy code |
 | **cc-medical-data-scraper** | `Assets/Data/` | Card, patient and symptom content, clinical accuracy, numbers tuning |
-| **cc-ui-ux-specialist** | `Assets/Scripts/UI/`, `Assets/Prefabs/`, `Assets/Art/` | Canvases, HUD, staff room screens, card/slot visuals, feedback, tooltips |
+| **cc-ui-ux-specialist** | `Assets/Scripts/UI/`, `Assets/Prefabs/`, `Assets/Art/` | Canvases, HUD, R&D screens, card/slot visuals, feedback, tooltips |
 | **cc-unity-qa-tester** | `Assets/Tests/`, `Tools/BalanceSim.Tests/` | New or failing tests, regressions, edge cases |
 | **cc-audio-specialist** | `Assets/Audio/`, `Assets/Scripts/Audio/`, `Assets/Scripts/VFX/`, `docs/audio/` | Sound, importing Suno music, mixers, particles, post-processing |
 

@@ -5,7 +5,8 @@ using ChiefComplaint.Sim.Data;
 
 namespace ChiefComplaint.Sim.Engine
 {
-    public enum Phase { Shift, TeamAssessment, StaffRoom, Won, Lost }
+    /// <summary>IntakeStamp: a Walk-In's documents wait for ADMIT or REFER OUT (IntakeManager.IsAwaitingStamp).</summary>
+    public enum Phase { Shift, TeamAssessment, IntakeStamp, ResearchDevelopment, Won, Lost }
 
     /// <summary>
     /// The rules of one run, with no Unity dependency. Each method notes the Unity code it mirrors, so a
@@ -36,6 +37,8 @@ namespace ChiefComplaint.Sim.Engine
         public readonly List<CardDef> DrawPile = new List<CardDef>();
         public readonly List<CardDef> Hand = new List<CardDef>();
         public readonly List<CardDef> DiscardPile = new List<CardDef>();
+        /// <summary>Mirrors <c>DeckManager.onShiftPile</c>: cards played this shift, back in the discard pile at End Shift.</summary>
+        public readonly List<CardDef> OnShiftPile = new List<CardDef>();
         private readonly List<CardDef> redTapeDrawPile = new List<CardDef>();
 
         // Board (BoardManager / PatientDeckManager)
@@ -52,8 +55,18 @@ namespace ChiefComplaint.Sim.Engine
         private bool synergyUsedThisShift;
         public int PendingTeamAssessmentTier { get; private set; }
 
-        // Staff room (StaffRoomManager)
-        // Supply room (StaffRoomManager / SupplyRoom): one entry per Data.SupplyPiles pile.
+        // Intake check (IntakeManager)
+        /// <summary>The Walk-In whose documents wait for a stamp while <see cref="Phase"/> is IntakeStamp.</summary>
+        public Patient PendingIntake { get; private set; }
+        private int faultyAdmissionsThisShift;
+        public int IntakeReferrals { get; private set; }
+        public int IntakeGenuineReferrals { get; private set; }
+        public int IntakeFaultyAdmissions { get; private set; }
+        public int IntakeFaultsCaught { get; private set; }
+        public int ClaimsRejected { get; private set; }
+
+        // R&D (ResearchDevelopmentManager)
+        // Supply room (ResearchDevelopmentManager / SupplyRoom): one entry per Data.SupplyPiles pile.
         public readonly List<bool> PileUnlocked = new List<bool>();
         /// <summary>Upgrade tokens per SymptomCategory (GameManager.UpgradeTokens), earned one per symptom treated.</summary>
         public readonly int[] UpgradeTokens = new int[4];
@@ -81,8 +94,8 @@ namespace ChiefComplaint.Sim.Engine
         public int BestDoctorTierThisShift => bestDoctorTier;
         public int BestNurseTierThisShift => bestNurseTier;
 
-        /// <summary>Every card the player owns right now (draw + discard + hand).</summary>
-        public IEnumerable<CardDef> OwnedCards => DrawPile.Concat(DiscardPile).Concat(Hand);
+        /// <summary>Every card the player owns right now (draw + discard + hand + On Shift).</summary>
+        public IEnumerable<CardDef> OwnedCards => DrawPile.Concat(DiscardPile).Concat(Hand).Concat(OnShiftPile);
 
         public string EscalationPhase => TraumaFlightsUnlocked ? "Trauma Flights" : AmbulancesUnlocked ? "Ambulances" : "Walk-Ins";
 
@@ -131,7 +144,11 @@ namespace ChiefComplaint.Sim.Engine
                             actions.Add(new GameAction { Kind = ActionKind.TeamAssess, Patient = p });
                     actions.Add(GameAction.SkipTeamAssess);
                     break;
-                case Phase.StaffRoom: AddStaffRoomActions(actions); break;
+                case Phase.IntakeStamp:
+                    actions.Add(new GameAction { Kind = ActionKind.StampAdmit, Patient = PendingIntake });
+                    actions.Add(new GameAction { Kind = ActionKind.StampRefer, Patient = PendingIntake });
+                    break;
+                case Phase.ResearchDevelopment: AddResearchDevelopmentActions(actions); break;
             }
             return actions;
         }
@@ -214,7 +231,7 @@ namespace ChiefComplaint.Sim.Engine
             return false;
         }
 
-        private void AddStaffRoomActions(List<GameAction> actions)
+        private void AddResearchDevelopmentActions(List<GameAction> actions)
         {
             for (int i = 0; i < PileStock.Count; i++)
             {
@@ -223,11 +240,11 @@ namespace ChiefComplaint.Sim.Engine
                 if (Funding >= cost)
                     actions.Add(new GameAction { Kind = ActionKind.Buy, Card = Data.SupplyPiles[i].Card, MarketSlot = i, Cost = cost });
             }
-            // DeckUpgradeManager lists every distinct card in draw + discard + hand (the hand is empty during the staff room).
+            // DeckUpgradeManager lists every distinct card in draw + discard + hand (the hand is empty during R&D).
             foreach (CardDef card in OwnedCards.Distinct())
                 if (card.Upgrade != null && Funding >= card.UpgradeCost && CanPayTokens(card))
                     actions.Add(new GameAction { Kind = ActionKind.Upgrade, Card = card, Cost = card.UpgradeCost });
-            actions.Add(GameAction.LeaveStaffRoom);
+            actions.Add(GameAction.LeaveResearchDevelopment);
         }
 
         // =====================================================================
@@ -246,9 +263,11 @@ namespace ChiefComplaint.Sim.Engine
                 case ActionKind.EndShift: EndShift(); break;
                 case ActionKind.TeamAssess: ResolveTeamAssessment(action.Patient); break;
                 case ActionKind.SkipTeamAssess: PendingTeamAssessmentTier = 0; Phase = Phase.Shift; break;
+                case ActionKind.StampAdmit: StampAdmit(); break;
+                case ActionKind.StampRefer: StampRefer(); break;
                 case ActionKind.Buy: Buy(action.MarketSlot); break;
                 case ActionKind.Upgrade: UpgradeCard(action.Card); break;
-                case ActionKind.LeaveStaffRoom: LeaveStaffRoom(); break;
+                case ActionKind.LeaveResearchDevelopment: LeaveResearchDevelopment(); break;
             }
             NotifyIfOver();
         }
@@ -266,6 +285,67 @@ namespace ChiefComplaint.Sim.Engine
         {
             if (Phase != Phase.Shift || p.Removed || p.Location != Location.Triage || WardBedsFree <= 0) return;
             p.Location = Location.Ward;
+            if (Config.IntakeEnabled && !p.HasIntakeForm) OpenIntake(p);
+        }
+
+        // =====================================================================
+        // Intake check (IntakeManager, IntakeFormGenerator)
+        // =====================================================================
+
+        /// <summary>Mirrors <c>IntakeManager.HandleFirstAdmission</c>: emergencies are waved through, Walk-Ins wait for a stamp.</summary>
+        private void OpenIntake(Patient p)
+        {
+            p.HasIntakeForm = true;
+            int total = Config.IntakeCoverValidWeight + Config.IntakeCoverExpiredWeight + Config.IntakeCoverNoneWeight;
+            int roll = total > 0 ? rng.Next(total) : 0;
+            if (total <= 0 || roll < Config.IntakeCoverValidWeight)
+            {
+                p.Cover = HealthCover.Valid;
+                p.CoverValidUntilShift = Shift + 2 + rng.Next(0, 8);
+            }
+            else if (roll < Config.IntakeCoverValidWeight + Config.IntakeCoverExpiredWeight)
+            {
+                p.Cover = HealthCover.Expired;
+                p.CoverValidUntilShift = Shift - 1 - rng.Next(0, 3);
+            }
+            else p.Cover = HealthCover.None;
+
+            if (p.Def.Phase != EscalationType.WalkIn) return;
+            p.DocumentFault = rng.NextDouble() < Config.IntakeFaultChance(Shift);
+            PendingIntake = p;
+            Phase = Phase.IntakeStamp;
+        }
+
+        private void StampAdmit()
+        {
+            Patient p = PendingIntake;
+            if (Phase != Phase.IntakeStamp || p == null) return;
+            PendingIntake = null;
+            Phase = Phase.Shift;
+            if (p.DocumentFault)
+            {
+                p.AdmittedWithFault = true;
+                faultyAdmissionsThisShift++;
+                IntakeFaultyAdmissions++;
+            }
+        }
+
+        /// <summary>Mirrors <c>IntakeManager.Refer</c> and <c>PatientCardView.Refer</c>.</summary>
+        private void StampRefer()
+        {
+            Patient p = PendingIntake;
+            if (Phase != Phase.IntakeStamp || p == null) return;
+            PendingIntake = null;
+            Phase = Phase.Shift;
+            IntakeReferrals++;
+            if (p.DocumentFault) IntakeFaultsCaught++;
+            else
+            {
+                IntakeGenuineReferrals++;
+                if (Config.IntakeGenuineReferralPenalty > 0) SpendReputation(Config.IntakeGenuineReferralPenalty, "intake-referral");
+            }
+            p.Removed = true;
+            Patients.Remove(p);
         }
 
         /// <summary>Mirrors <c>DraggableCard.OnMouseUp</c>. Returns true when the card was consumed.</summary>
@@ -290,11 +370,11 @@ namespace ChiefComplaint.Sim.Engine
             if (card.Effects.Count == 0 && target == null) applied = true;
             if (!applied) return false;
 
-            if (!rngFailed && card.CardsToDraw > 0) DrawCards(card.CardsToDraw, reshuffleDiscard: false);
+            if (!rngFailed && card.CardsToDraw > 0) DrawCards(card.CardsToDraw);
             SpendAP(card.ApCost);
             if (card.ReputationCost > 0 && !rngFailed) SpendReputation(card.ReputationCost, "card:" + card.Name);
             Hand.Remove(card);
-            if (!card.ExhaustsOnUse) DiscardPile.Add(card);
+            if (!card.ExhaustsOnUse) OnShiftPile.Add(card);
             observer?.OnCardPlayed(this, card, target);
             if (!IsOver) HandleSynergy(card);
             NotifyIfOver();
@@ -347,7 +427,7 @@ namespace ChiefComplaint.Sim.Engine
             if (Phase != Phase.Shift) return;
             int leftOver = AP;
 
-            // GameManager.EnterStaffRoom
+            // GameManager.EnterResearchDevelopment
             resolvingShiftEnd = true;
             ResolveSurgeries();
             resolvingShiftEnd = false;
@@ -356,12 +436,17 @@ namespace ChiefComplaint.Sim.Engine
 
             if (IsFinalShift)
             {
-                // GameManager.EnterStaffRoom: finishing the final shift wins, with no last round of decay.
+                // GameManager.EnterResearchDevelopment: finishing the final shift wins, with no last round of decay.
                 Phase = Phase.Won;
                 return;
             }
 
-            Phase = Phase.StaffRoom;
+            Phase = Phase.ResearchDevelopment;
+            // IntakeManager.HandlePhaseChanged: the audit turns faulty admissions into Red Tape.
+            int redTape = faultyAdmissionsThisShift * Config.IntakeRedTapePerFaultyAdmission;
+            faultyAdmissionsThisShift = 0;
+            for (int i = 0; i < redTape; i++) SpawnRandomRedTape(false);
+            ClockOffStaff();
             DiscardHand();
             Restock();
         }
@@ -441,7 +526,7 @@ namespace ChiefComplaint.Sim.Engine
                     }
                     return true;
                 case DrawCardsEffect d:
-                    if (!rngFailed) DrawCards(d.Amount, reshuffleDiscard: false);
+                    if (!rngFailed) DrawCards(d.Amount);
                     return true;
                 case DiagnoseEffect d:
                     return TryDiagnoseNext(target, d.MaxTier, rngFailed);
@@ -580,6 +665,8 @@ namespace ChiefComplaint.Sim.Engine
 
             int rep = Math.Max(0, Math.Min(p.Def.ReputationReward, Config.CureReputationCap) + modifier);
             int funding = Math.Max(0, Config.FundingRewardFor(p.Def.Phase) + modifier);
+            // Expired or missing health cover: the claim is rejected (PatientCardView.DischargePatient).
+            if (!p.CoverPays(Shift)) { funding = 0; ClaimsRejected++; }
             AddReputation(rep, "cure");
             AddFunding(funding, "cure");
             observer?.OnPatientCured(this, p, rep, funding);
@@ -649,7 +736,7 @@ namespace ChiefComplaint.Sim.Engine
                     case TriggerEffect.LoseAP: SpendAP(Math.Max(0, t.Value)); break;
                     case TriggerEffect.GainReputation: AddReputation(Math.Max(0, t.Value), source); break;
                     case TriggerEffect.LoseReputation: SpendReputation(Math.Max(0, t.Value), source); break;
-                    case TriggerEffect.DrawCard: DrawCards(Math.Max(0, t.Value), reshuffleDiscard: false); break;
+                    case TriggerEffect.DrawCard: DrawCards(Math.Max(0, t.Value)); break;
                     case TriggerEffect.ChangeStability: ApplyStabilisation(p, t.Value); break;
                     case TriggerEffect.AddCardToDiscard:
                         if (t.CardReference != null) DiscardPile.Add(t.CardReference);
@@ -710,9 +797,20 @@ namespace ChiefComplaint.Sim.Engine
                 for (int j = 0; j < p.Symptoms.Count - i - 1; j++)
                     if (p.Symptoms[j].Tier > p.Symptoms[j + 1].Tier)
                         (p.Symptoms[j], p.Symptoms[j + 1]) = (p.Symptoms[j + 1], p.Symptoms[j]);
-            // Paramedic handover: the primary (highest-tier) symptom arrives diagnosed, moved to the front.
-            if (def.ArrivesWithHandover && p.Symptoms.Count > 0)
+            // Paramedic handover, rolled on arrival (mirrors HandoverRulesSO / PatientCardView.InitialiseCard).
+            p.Handover = RollHandover(def.Phase);
+            if (p.Handover == HandoverKind.Rushed)
             {
+                // Rushed: only the minor (lower-tier) symptoms arrive diagnosed; never the primary.
+                int primaryTier = p.Symptoms.Count == 0 ? 0 : p.Symptoms[p.Symptoms.Count - 1].Tier;
+                int shown = 0;
+                while (shown < p.Symptoms.Count && p.Symptoms[shown].Tier < primaryTier) shown++;
+                p.DiagnosedCount = shown;
+                if (shown == 0) p.Handover = HandoverKind.None; // nothing minor to pass on: no handover
+            }
+            else if (p.Handover == HandoverKind.Full && p.Symptoms.Count > 0)
+            {
+                // Full: the primary (highest-tier) symptom arrives diagnosed, moved to the front.
                 var primary = p.Symptoms[p.Symptoms.Count - 1];
                 p.Symptoms.RemoveAt(p.Symptoms.Count - 1);
                 p.Symptoms.Insert(0, primary);
@@ -724,6 +822,27 @@ namespace ChiefComplaint.Sim.Engine
             Patients.Add(p);
             observer?.OnPatientArrived(this, p);
             ExecuteTriggers(p, TriggerCondition.OnSpawn);
+        }
+
+        /// <summary>Mirrors <c>HandoverRulesSO.Roll</c> / <c>Handover.Pick</c>: Walk-Ins never get a handover.</summary>
+        private HandoverKind RollHandover(EscalationType phase)
+        {
+            int full, rushed, none;
+            switch (phase)
+            {
+                case EscalationType.Ambulance:
+                    full = Config.HandoverAmbulanceFullWeight; rushed = Config.HandoverAmbulanceRushedWeight; none = Config.HandoverAmbulanceNoneWeight; break;
+                case EscalationType.TraumaFlight:
+                    full = Config.HandoverTraumaFlightFullWeight; rushed = Config.HandoverTraumaFlightRushedWeight; none = Config.HandoverTraumaFlightNoneWeight; break;
+                default:
+                    return HandoverKind.None;
+            }
+            full = Math.Max(0, full); rushed = Math.Max(0, rushed); none = Math.Max(0, none);
+            int total = full + rushed + none;
+            if (total <= 0) return HandoverKind.None;
+            int roll = rng.Next(total);
+            if (roll < full) return HandoverKind.Full;
+            return roll < full + rushed ? HandoverKind.Rushed : HandoverKind.None;
         }
 
         private List<Symptom> GenerateSymptoms(PatientDef patient)
@@ -790,7 +909,8 @@ namespace ChiefComplaint.Sim.Engine
 
         private void HandleSynergy(CardDef card)
         {
-            if (synergyUsedThisShift) return;
+            // An exhausted card never goes On Shift, so it can't join the team (mirrors StaffSynergyManager).
+            if (synergyUsedThisShift || card.ExhaustsOnUse) return;
             if (card.HasTag(CardTag.Doctor)) bestDoctorTier = Math.Max(bestDoctorTier, card.PowerTier);
             if (card.HasTag(CardTag.Nurse)) bestNurseTier = Math.Max(bestNurseTier, card.PowerTier);
             if (bestDoctorTier == 0 || bestNurseTier == 0) return;
@@ -821,7 +941,7 @@ namespace ChiefComplaint.Sim.Engine
         }
 
         // =====================================================================
-        // Staff room (StaffRoomManager / DeckUpgradeManager)
+        // R&D (ResearchDevelopmentManager / DeckUpgradeManager)
         // =====================================================================
 
         private void Restock()
@@ -845,7 +965,7 @@ namespace ChiefComplaint.Sim.Engine
 
         private void Buy(int slot)
         {
-            if (Phase != Phase.StaffRoom || slot < 0 || slot >= PileStock.Count || !PileUnlocked[slot] || PileStock[slot] <= 0) return;
+            if (Phase != Phase.ResearchDevelopment || slot < 0 || slot >= PileStock.Count || !PileUnlocked[slot] || PileStock[slot] <= 0) return;
             CardDef card = Data.SupplyPiles[slot].Card;
             int cost = card.MarketPrice;
             if (!TrySpendFunding(cost, "buy")) return;
@@ -856,20 +976,21 @@ namespace ChiefComplaint.Sim.Engine
 
         private void UpgradeCard(CardDef card)
         {
-            if (Phase != Phase.StaffRoom || card.Upgrade == null) return;
-            if (!DrawPile.Contains(card) && !DiscardPile.Contains(card) && !Hand.Contains(card)) return;
+            if (Phase != Phase.ResearchDevelopment || card.Upgrade == null) return;
+            if (!DrawPile.Contains(card) && !DiscardPile.Contains(card) && !Hand.Contains(card) && !OnShiftPile.Contains(card)) return;
             if (!CanPayTokens(card) || !TrySpendFunding(card.UpgradeCost, "upgrade")) return;
             PayTokens(card);
             // The upgraded copy is appended to the same pile (so in the draw pile it goes to the bottom).
             if (DrawPile.Remove(card)) DrawPile.Add(card.Upgrade);
             else if (DiscardPile.Remove(card)) DiscardPile.Add(card.Upgrade);
             else if (Hand.Remove(card)) Hand.Add(card.Upgrade);
+            else if (OnShiftPile.Remove(card)) OnShiftPile.Add(card.Upgrade);
             observer?.OnPurchase(this, "upgrade:" + card.Name, card, card.UpgradeCost);
         }
 
-        private void LeaveStaffRoom()
+        private void LeaveResearchDevelopment()
         {
-            if (Phase != Phase.StaffRoom) return;
+            if (Phase != Phase.ResearchDevelopment) return;
             foreach (CardDef card in pendingPurchases) DiscardPile.Add(card);
             pendingPurchases.Clear();
             StartNewShift();
@@ -936,14 +1057,17 @@ namespace ChiefComplaint.Sim.Engine
         // Deck (DeckManager)
         // =====================================================================
 
-        /// <summary>Mirrors <c>DeckManager.DrawCards</c>: only the start-of-shift hand reshuffles the discard pile.</summary>
-        public void DrawCards(int amount, bool reshuffleDiscard = true)
+        /// <summary>
+        /// Mirrors <c>DeckManager.DrawCards</c>: any draw reshuffles the discard pile into an empty draw pile. Cards played
+        /// this shift are On Shift, not in the discard pile, so each card works at most once per shift (no draw loops).
+        /// </summary>
+        public void DrawCards(int amount)
         {
             for (int i = 0; i < amount; i++)
             {
                 if (DrawPile.Count == 0)
                 {
-                    if (!reshuffleDiscard || DiscardPile.Count == 0) return;
+                    if (DiscardPile.Count == 0) return;
                     DrawPile.AddRange(DiscardPile);
                     DiscardPile.Clear();
                     Shuffle(DrawPile);
@@ -952,6 +1076,13 @@ namespace ChiefComplaint.Sim.Engine
                 DrawPile.RemoveAt(0);
                 Hand.Add(card);
             }
+        }
+
+        /// <summary>Mirrors <c>DeckManager.ClockOffStaff</c>: End Shift returns the On Shift cards to the discard pile.</summary>
+        private void ClockOffStaff()
+        {
+            DiscardPile.AddRange(OnShiftPile);
+            OnShiftPile.Clear();
         }
 
         private void DiscardHand()
@@ -982,7 +1113,8 @@ namespace ChiefComplaint.Sim.Engine
         {
             int cleansed = DiscardPile.RemoveAll(c => c.Type == CardType.RedTape)
                          + DrawPile.RemoveAll(c => c.Type == CardType.RedTape)
-                         + Hand.RemoveAll(c => c.Type == CardType.RedTape);
+                         + Hand.RemoveAll(c => c.Type == CardType.RedTape)
+                         + OnShiftPile.RemoveAll(c => c.Type == CardType.RedTape);
             if (cleansed > 0 && repPerCard > 0) AddReputation(repPerCard * cleansed, "cleanse");
         }
 

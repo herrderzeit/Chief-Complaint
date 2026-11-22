@@ -5,7 +5,7 @@ using ChiefComplaint.Sim.Engine;
 
 namespace ChiefComplaint.Sim.Stats
 {
-    /// <summary>State at the end of one shift (after surgeries resolve, before the staff room).</summary>
+    /// <summary>State at the end of one shift (after surgeries resolve, before R&amp;D).</summary>
     public struct ShiftSnapshot
     {
         public int Shift;
@@ -44,6 +44,7 @@ namespace ChiefComplaint.Sim.Stats
         public int SymptomsPaged, SymptomsTreatedWithCards, ApSpentOnPages;
         public int TeamAssessments;
         public int SpawnsSkippedTriageFull;
+        public int IntakeReferrals, IntakeGenuineReferrals, IntakeFaultyAdmissions, IntakeFaultsCaught, ClaimsRejected;
         public int AmbulanceUnlockShift, TraumaUnlockShift;
         public int Steps;
     }
@@ -136,6 +137,11 @@ namespace ChiefComplaint.Sim.Stats
             Record.LossCause = game.LossCause;
             Record.FinalReputation = game.Reputation;
             Record.FinalFunding = game.Funding;
+            Record.IntakeReferrals = game.IntakeReferrals;
+            Record.IntakeGenuineReferrals = game.IntakeGenuineReferrals;
+            Record.IntakeFaultyAdmissions = game.IntakeFaultyAdmissions;
+            Record.IntakeFaultsCaught = game.IntakeFaultsCaught;
+            Record.ClaimsRejected = game.ClaimsRejected;
         }
     }
 

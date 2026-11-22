@@ -126,13 +126,12 @@ namespace ChiefComplaint.Tests
         }
 
         [Test]
-        public void ArthurMartinez_IsATriageTwoAmbulanceWithHandover()
+        public void ArthurMartinez_IsATriageTwoAmbulance()
         {
             var p = LoadPatients("Ambulance").Single(x => x.patientName == "Arthur Martinez");
             Assert.AreEqual(2, p.triageLevel);
             Assert.AreEqual(58, p.age);
             Assert.AreEqual(2, p.reputationReward);
-            Assert.IsTrue(p.arrivesWithHandover, "Arthur Martinez keeps his paramedic handover.");
             var deaths = DeathReputationTriggers(p);
             Assert.AreEqual(1, deaths.Length);
             Assert.AreEqual(4, deaths[0].effectValue, "A triage-2 death costs 4.");
@@ -147,31 +146,68 @@ namespace ChiefComplaint.Tests
                 p.incomingCategories);
         }
 
-        [Test]
-        public void Handover_OnlyArthurMartinezAmongAmbulances()
+        // ------------------------------------------------------------------ paramedic handover (MainBoard scene)
+
+        /// <summary>
+        /// The handover rules the scene's PatientDeckManager will use: the assigned asset, or a fresh code-default
+        /// instance when none is assigned. Read through SerializedObject so the lazy <c>HandoverRules</c> getter never
+        /// writes an in-memory instance into the (possibly user-open) scene.
+        /// </summary>
+        private static void WithSceneHandoverRules(System.Action<ChiefComplaint.Core.PatientDeckManager, HandoverRulesSO> check)
         {
-            var withHandover = LoadPatients("Ambulance").Where(p => p.arrivesWithHandover).Select(p => p.patientName).OrderBy(n => n).ToArray();
-            CollectionAssert.AreEqual(new[] { "Arthur Martinez" }, withHandover,
-                "Exactly one Ambulance, Arthur Martinez, should arrive with a paramedic handover.");
+            Scene scene = SceneManager.GetSceneByPath(ScenePath);
+            bool openedHere = !scene.isLoaded;
+            if (openedHere) scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Additive);
+            HandoverRulesSO fallback = null;
+            try
+            {
+                var pdm = scene.GetRootGameObjects()
+                               .SelectMany(g => g.GetComponentsInChildren<ChiefComplaint.Core.PatientDeckManager>(true))
+                               .First();
+                var assigned = new SerializedObject(pdm).FindProperty("handoverRules")?.objectReferenceValue as HandoverRulesSO;
+                if (assigned == null) fallback = UnityEngine.ScriptableObject.CreateInstance<HandoverRulesSO>();
+                check(pdm, assigned != null ? assigned : fallback);
+            }
+            finally
+            {
+                if (fallback != null) UnityEngine.Object.DestroyImmediate(fallback);
+                if (openedHere) EditorSceneManager.CloseScene(scene, true);
+            }
         }
 
         [Test]
-        public void ArthurMiller_NoLongerArrivesWithHandover()
+        [Category("Handover")]
+        public void Handover_ScenePatientDeckManager_GivesWalkInsNoHandover()
         {
-            var p = LoadPatients("Ambulance").Single(x => x.patientName == "Arthur Miller");
-            Assert.IsFalse(p.arrivesWithHandover, "Arthur Miller lost his paramedic handover in the latest tuning.");
+            WithSceneHandoverRules((pdm, rules) =>
+            {
+                Assert.IsNotEmpty(pdm.walkInPool, "The scene's Walk-In pool is empty.");
+                var rng = new System.Random(1234);
+                foreach (var p in pdm.walkInPool.Where(p => p != null))
+                {
+                    Assert.AreEqual(EscalationType.WalkIn, p.escalationPhase, $"{p.patientName}: Walk-In pool patient is not a Walk-In.");
+                    for (int i = 0; i < 50; i++)
+                        Assert.AreEqual(HandoverKind.None, rules.Roll(p.escalationPhase, rng),
+                            $"{p.patientName}: Walk-Ins never arrive with a paramedic handover.");
+                }
+            });
         }
 
         [Test]
-        public void Handover_EveryTraumaFlight_NoWalkIn()
+        [Category("Handover")]
+        public void Handover_SceneRules_UseTheTunedWeights()
         {
-            var flights = LoadPatients("TraumaFlight");
-            Assert.IsNotEmpty(flights);
-            foreach (var p in flights)
-                Assert.IsTrue(p.arrivesWithHandover, $"{p.name}: every Trauma Flight arrives with a paramedic handover.");
-
-            foreach (var p in LoadPatients("WalkIn"))
-                Assert.IsFalse(p.arrivesWithHandover, $"{p.name}: Walk-Ins never arrive with a handover.");
+            // Holds whether or not the HandoverRules asset is assigned yet: the asset must carry the tuned weights,
+            // and so must the code defaults used when it is missing.
+            WithSceneHandoverRules((pdm, rules) =>
+            {
+                Assert.AreEqual(7, rules.ambulanceFullWeight, "Ambulance Full weight.");
+                Assert.AreEqual(20, rules.ambulanceRushedWeight, "Ambulance Rushed weight.");
+                Assert.AreEqual(73, rules.ambulanceNoneWeight, "Ambulance None weight.");
+                Assert.AreEqual(65, rules.traumaFlightFullWeight, "Trauma Flight Full weight.");
+                Assert.AreEqual(20, rules.traumaFlightRushedWeight, "Trauma Flight Rushed weight.");
+                Assert.AreEqual(15, rules.traumaFlightNoneWeight, "Trauma Flight None weight.");
+            });
         }
 
         /// <summary>Death cost by triage for Ambulances and Trauma Flights: triage 1 = 5, 2 = 4, 3 = 3.</summary>
@@ -446,17 +482,17 @@ namespace ChiefComplaint.Tests
 
         private const string ScenePath = "Assets/Scenes/MainBoard.unity";
 
-        private static List<ChiefComplaint.StaffRoom.SupplyPileConfig> SceneSupplyPiles()
+        private static List<ChiefComplaint.ResearchDevelopment.SupplyPileConfig> SceneSupplyPiles()
         {
             Scene scene = SceneManager.GetSceneByPath(ScenePath);
             bool openedHere = !scene.isLoaded;
             if (openedHere) scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Additive);
             try
             {
-                var staffRoom = scene.GetRootGameObjects()
-                                 .SelectMany(g => g.GetComponentsInChildren<ChiefComplaint.StaffRoom.StaffRoomManager>(true))
+                var researchDevelopment = scene.GetRootGameObjects()
+                                 .SelectMany(g => g.GetComponentsInChildren<ChiefComplaint.ResearchDevelopment.ResearchDevelopmentManager>(true))
                                  .First();
-                return new List<ChiefComplaint.StaffRoom.SupplyPileConfig>(staffRoom.supplyPiles);
+                return new List<ChiefComplaint.ResearchDevelopment.SupplyPileConfig>(researchDevelopment.supplyPiles);
             }
             finally
             {

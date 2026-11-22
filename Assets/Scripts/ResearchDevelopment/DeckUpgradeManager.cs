@@ -9,14 +9,14 @@ using ChiefComplaint.Cards.Data;
 using ChiefComplaint.Cards.Interaction;
 using ChiefComplaint.Cards.Views;
 using ChiefComplaint.Core;
-using ChiefComplaint.StaffRoom;
+using ChiefComplaint.ResearchDevelopment;
 using ChiefComplaint.UI;
 using ChiefComplaint.Utils;
 
-namespace ChiefComplaint.StaffRoom
+namespace ChiefComplaint.ResearchDevelopment
 {
     /// <summary>
-    /// Manages the 3-tab UI during the staff room:
+    /// Manages the 3-tab UI during R&amp;D:
     /// 1. Market (Buy new cards)
     /// 2. Upgrades (Upgrade starter cards)
     /// 3. Deck View (View all cards in your deck)
@@ -25,7 +25,7 @@ namespace ChiefComplaint.StaffRoom
     public class DeckUpgradeManager : MonoBehaviour
     {
     [UnityEngine.Scripting.APIUpdating.MovedFrom(true, null, null, null)]
-        public enum StaffRoomTab { Market, Upgrades, DeckView }
+        public enum ResearchDevelopmentTab { Market, Upgrades, DeckView }
 
         [Header("Tab Containers")]
         [FormerlySerializedAs("draftMarketContainer")] public GameObject marketTabContainer;
@@ -61,7 +61,8 @@ namespace ChiefComplaint.StaffRoom
 
         private void OnEnable()
         {
-            SwitchTab(0);
+            // R&D opens on Upgrades (the first tab, left of Market).
+            SwitchTab((int)ResearchDevelopmentTab.Upgrades);
             HidePreview();
             if (GameManager.Instance != null)
             {
@@ -96,19 +97,19 @@ namespace ChiefComplaint.StaffRoom
 
         public void SwitchTab(int tabIndex)
         {
-            StaffRoomTab tab = (StaffRoomTab)tabIndex;
+            ResearchDevelopmentTab tab = (ResearchDevelopmentTab)tabIndex;
 
-            if (marketTabContainer != null) marketTabContainer.SetActive(tab == StaffRoomTab.Market);
-            if (upgradesContainer != null) upgradesContainer.SetActive(tab == StaffRoomTab.Upgrades);
-            if (deckViewContainer != null) deckViewContainer.SetActive(tab == StaffRoomTab.DeckView);
+            if (marketTabContainer != null) marketTabContainer.SetActive(tab == ResearchDevelopmentTab.Market);
+            if (upgradesContainer != null) upgradesContainer.SetActive(tab == ResearchDevelopmentTab.Upgrades);
+            if (deckViewContainer != null) deckViewContainer.SetActive(tab == ResearchDevelopmentTab.DeckView);
 
             // Update button colors visually
-            if (marketTabButton != null) marketTabButton.color = (tab == StaffRoomTab.Market) ? activeTabColor : inactiveTabColor;
-            if (upgradesTabButton != null) upgradesTabButton.color = (tab == StaffRoomTab.Upgrades) ? activeTabColor : inactiveTabColor;
-            if (deckViewTabButton != null) deckViewTabButton.color = (tab == StaffRoomTab.DeckView) ? activeTabColor : inactiveTabColor;
+            if (marketTabButton != null) marketTabButton.color = (tab == ResearchDevelopmentTab.Market) ? activeTabColor : inactiveTabColor;
+            if (upgradesTabButton != null) upgradesTabButton.color = (tab == ResearchDevelopmentTab.Upgrades) ? activeTabColor : inactiveTabColor;
+            if (deckViewTabButton != null) deckViewTabButton.color = (tab == ResearchDevelopmentTab.DeckView) ? activeTabColor : inactiveTabColor;
 
-            if (tab == StaffRoomTab.Upgrades) RefreshUpgradesList();
-            else if (tab == StaffRoomTab.DeckView) RefreshDeckList();
+            if (tab == ResearchDevelopmentTab.Upgrades) RefreshUpgradesList();
+            else if (tab == ResearchDevelopmentTab.DeckView) RefreshDeckList();
         }
 
         // Reused between refreshes so opening the panels doesn't allocate lists/LINQ iterators each time.
@@ -124,6 +125,7 @@ namespace ChiefComplaint.StaffRoom
                 buffer.AddRange(DeckManager.Instance.drawPile);
                 buffer.AddRange(DeckManager.Instance.discardPile);
                 buffer.AddRange(DeckManager.Instance.handData);
+                buffer.AddRange(DeckManager.Instance.onShiftPile);
             }
         }
 
@@ -338,6 +340,12 @@ namespace ChiefComplaint.StaffRoom
                 {
                     DeckManager.Instance.handData.Remove(baseCard);
                     DeckManager.Instance.handData.Add(baseCard.upgradesTo);
+                }
+                else if (DeckManager.Instance.onShiftPile.Contains(baseCard))
+                {
+                    // Between shifts this pile is empty; kept so an upgrade can never lose a card.
+                    int at = DeckManager.Instance.onShiftPile.IndexOf(baseCard);
+                    DeckManager.Instance.onShiftPile[at] = baseCard.upgradesTo;
                 }
 
                 Debug.Log($"Upgraded {baseCard.cardName} to {baseCard.upgradesTo.cardName} for {cost} Funding!");

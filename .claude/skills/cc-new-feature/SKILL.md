@@ -14,7 +14,7 @@ You are the lead (cc-card-engine-specialist, see `CLAUDE.md`). Build one feature
 ## Step 0: Design (you, with the user)
 
 1. Read the code the feature touches (managers, views, effects, the shift flow) and Grep for existing events and helpers to reuse.
-2. Write a short design: the rule in one or two sentences, how the player triggers and sees it, the numbers, edge cases (empty board, Game Over, staff room, Escape), and how it interacts with existing mechanics (Team Assessment, surgeries, Red Tape, escalation).
+2. Write a short design: the rule in one or two sentences, how the player triggers and sees it, the numbers, edge cases (empty board, Game Over, R&D, Escape), and how it interacts with existing mechanics (Team Assessment, surgeries, Red Tape, escalation).
 3. Ask the user (AskUserQuestion) about the design choices that are genuinely theirs, such as the rule, numbers or feel. Recommend an option.
 4. Present the plan (the steps below, with owners and files) and **wait for the user's go-ahead** before writing code. A feature changes several systems at once, so it needs their OK first.
 
@@ -44,7 +44,7 @@ If a role reports it needs something from another role, such as a new event or f
 1. Read every diff. Look for overlapping edits, hand-edited scene or prefab YAML (not allowed while the Editor is connected) and missing `.meta` files.
 2. Recompile, run all EditMode tests, and run PlayMode tests if any were added.
 3. Balance: if the feature touches AP, Reputation, Funding, stability or escalation, run `dotnet run --project Tools/BalanceSim -c Release -- report --runs 2000` before and after, and report the change in win rates. For a big shift, suggest `/cc-balance-review`.
-4. Play-mode check: drive the feature with `unity command script eval` (as in earlier play-mode checks) on the main path and at least one edge case. Capture the game view, then exit play mode.
+4. Play-mode check: drive the feature with `unity command script eval --file <path>` (as in earlier play-mode checks; `script eval_file` no longer exists) on the main path and at least one edge case. Capture the game view, then exit play mode.
 5. Ask the user before saving the scene if it may hold their own unsaved edits.
 6. Add a **Result** section to the hand-off.
 

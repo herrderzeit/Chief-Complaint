@@ -17,7 +17,7 @@ namespace ChiefComplaint.Sim.Data
     /// </code>
     /// <c>upgradePricePercent</c> sets every upgrade's Funding cost to that percentage of the upgraded card's market
     /// price (rounded, at least 1); a card's own <c>upgradeCost</c> override wins over it.
-    /// Patients can be changed one by one (<c>"patients": { "Arthur Miller": { "arrivesWithHandover": false } }</c>)
+    /// Patients can be changed one by one (<c>"patients": { "Arthur Miller": { "startingStability": 8 } }</c>)
     /// or a whole pool at once (<c>"pools": { "Ambulance": { "decayPerTurn": 3 } }</c>, pools Walk-In, Ambulance,
     /// Trauma Flight); single-patient entries are applied after pools.
     /// </summary>
@@ -98,7 +98,6 @@ namespace ChiefComplaint.Sim.Data
         {
             switch (field)
             {
-                case "arrivesWithHandover": patient.ArrivesWithHandover = value.GetBoolean(); break;
                 case "startingStability": patient.StartingStability = value.GetInt32(); break;
                 case "decayPerTurn": patient.DecayPerTurn = value.GetInt32(); break;
                 case "reputationReward": patient.ReputationReward = value.GetInt32(); break;

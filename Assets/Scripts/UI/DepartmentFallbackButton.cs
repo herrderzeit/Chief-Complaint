@@ -5,7 +5,7 @@ using ChiefComplaint.Cards.Data;
 using ChiefComplaint.Cards.Interaction;
 using ChiefComplaint.Cards.Views;
 using ChiefComplaint.Core;
-using ChiefComplaint.StaffRoom;
+using ChiefComplaint.ResearchDevelopment;
 using ChiefComplaint.UI;
 using ChiefComplaint.Utils;
 
@@ -47,14 +47,29 @@ namespace ChiefComplaint.UI
         private int currentAPCost = 0;
         private SymptomTier? targetTier = null;
         private bool isInteractable = false;
+        // True when a diagnosed patient could be paged here but the player is short of AP.
+        private bool blockedByAP = false;
 
         void Awake()
         {
             if (departmentSlot == null)
                 departmentSlot = GetComponentInParent<DepartmentSlot>();
             if (labelText != null && departmentSlot != null) labelText.text = PageLabel(departmentSlot.category);
-            if (tooltipRoot != null) tooltipRoot.SetActive(false);
+            if (tooltipRoot != null)
+            {
+                // The plate lives on "Board Slots", below the patient cards ("River Patients"), so a tooltip on
+                // the plate's layer is hidden behind a patient in the department. Lift the whole tooltip onto
+                // the UI layer as one group; its children keep their relative order.
+                var group = tooltipRoot.GetComponent<UnityEngine.Rendering.SortingGroup>();
+                if (group == null) group = tooltipRoot.AddComponent<UnityEngine.Rendering.SortingGroup>();
+                group.sortingLayerName = TooltipSortingLayer;
+                group.sortingOrder = TooltipSortingOrder;
+                tooltipRoot.SetActive(false);
+            }
         }
+
+        private const string TooltipSortingLayer = "UI";
+        private const int TooltipSortingOrder = 500;
 
         /// <summary>The plate's call-to-action for each department.</summary>
         public static string PageLabel(SymptomCategory category) => category switch
@@ -117,6 +132,7 @@ namespace ChiefComplaint.UI
             else
             {
                 DisableButton($"{currentAPCost} AP");
+                blockedByAP = true;
             }
         }
 
@@ -130,6 +146,7 @@ namespace ChiefComplaint.UI
         private void ApplyStyle(bool available, string text)
         {
             isInteractable = available;
+            blockedByAP = false;
             Color accent = departmentSlot != null ? DepartmentColour(departmentSlot.category) : Color.white;
 
             if (costText != null)
@@ -159,8 +176,14 @@ namespace ChiefComplaint.UI
 
         public void PointerDown()
         {
+            if (blockedByAP && currentPatient != null && GameManager.Instance.CanInteract)
+            {
+                GameFeedback.WarnAt($"Not enough AP: need {currentAPCost}, have {GameManager.Instance.CurrentAP}",
+                    transform.position);
+                return;
+            }
             if (!isInteractable || currentPatient == null || targetTier == null) return;
-            if (!GameManager.Instance.CanInteract) return; // board locked (staff room, choice prompt, pause)
+            if (!GameManager.Instance.CanInteract) return; // board locked (R&D, choice prompt, pause)
 
             if (GameManager.Instance.CurrentAP >= currentAPCost)
             {

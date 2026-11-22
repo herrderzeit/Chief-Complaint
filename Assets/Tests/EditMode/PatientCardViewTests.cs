@@ -45,7 +45,9 @@ namespace ChiefComplaint.Tests.EditMode
             return s;
         }
 
-        private void Initialise(params SymptomTier[] tiers)
+        private void Initialise(params SymptomTier[] tiers) => Initialise(HandoverKind.None, tiers);
+
+        private void Initialise(HandoverKind handover, params SymptomTier[] tiers)
         {
             var symptoms = new List<SymptomCardSO>();
             var tierList = new List<SymptomTier>();
@@ -54,7 +56,7 @@ namespace ChiefComplaint.Tests.EditMode
                 symptoms.Add(NewSymptom(SymptomCategory.Internal));
                 tierList.Add(t);
             }
-            view.InitialiseCard(patient, symptoms, tierList, null);
+            view.InitialiseCard(patient, symptoms, tierList, null, handover);
         }
 
         [Test]
@@ -81,8 +83,7 @@ namespace ChiefComplaint.Tests.EditMode
         [Test]
         public void InitialiseCard_WithHandover_RevealsThePrimarySymptomFirst()
         {
-            patient.arrivesWithHandover = true;
-            Initialise(SymptomTier.Tier1, SymptomTier.Tier1, SymptomTier.Tier3);
+            Initialise(HandoverKind.Full, SymptomTier.Tier1, SymptomTier.Tier1, SymptomTier.Tier3);
 
             Assert.AreEqual(1, view.diagnosedCount);
             Assert.AreEqual(SymptomTier.Tier3, view.assignedTiers[0], "The primary symptom is handed over already diagnosed.");

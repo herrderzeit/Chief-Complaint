@@ -15,7 +15,7 @@ using ChiefComplaint.Cards.Data;
 using ChiefComplaint.Cards.Interaction;
 using ChiefComplaint.Cards.Views;
 using ChiefComplaint.Core;
-using ChiefComplaint.StaffRoom;
+using ChiefComplaint.ResearchDevelopment;
 using ChiefComplaint.UI;
 using ChiefComplaint.Utils;
 using Object = UnityEngine.Object;
@@ -444,7 +444,7 @@ namespace ChiefComplaint.Editor.Tools
         private static GameManager Gm() => GameManager.Instance;
         private static BoardManager Bm() => GameManager.Instance.boardManager;
         private static BoardView Board() => BoardView.Instance;
-        private static StaffRoomManager StaffRoom() => Object.FindAnyObjectByType<StaffRoomManager>(FindObjectsInactive.Include);
+        private static ResearchDevelopmentManager ResearchDevelopment() => Object.FindAnyObjectByType<ResearchDevelopmentManager>(FindObjectsInactive.Include);
         private static DeckUpgradeManager Upgrades() => Object.FindAnyObjectByType<DeckUpgradeManager>(FindObjectsInactive.Include);
         private static PlayZoneView PlayZone() => Object.FindAnyObjectByType<PlayZoneView>();
         private static IReadOnlyList<PatientCardView> Patients() => Bm().ActivePatients;
@@ -508,7 +508,7 @@ namespace ChiefComplaint.Editor.Tools
         }
 
         private static MarketCardView MarketCard(int index) =>
-            StaffRoom().marketContainer.GetChild(index).GetComponent<MarketCardView>();
+            ResearchDevelopment().marketContainer.GetChild(index).GetComponent<MarketCardView>();
 
         private static SymptomSubCardView Symptom(PatientCardView patient)
         {

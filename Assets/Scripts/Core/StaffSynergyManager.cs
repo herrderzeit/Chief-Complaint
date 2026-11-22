@@ -9,23 +9,37 @@ using ChiefComplaint.Utils;
 namespace ChiefComplaint.Core
 {
     /// <summary>
-    /// Team Assessment synergy: the first time in a shift that both a Doctor and a Nurse card have been
-    /// played, the player picks a Ward patient and one of their hidden symptoms is diagnosed for free.
-    /// Its power is the lower of the two cards' tiers ("only as good as the weakest member of the team").
+    /// Team Assessment synergy: once both a Doctor and a Nurse card are On Shift, the team is ready. The player
+    /// clicks the glowing pair in the On Shift row (<see cref="TryBeginTeamAssessment"/>), picks a Ward patient,
+    /// and one of their hidden symptoms is diagnosed for free. Its power is the lower of the two cards' tiers
+    /// ("only as good as the weakest member of the team"). Once per shift.
     /// </summary>
     public class StaffSynergyManager : Singleton<StaffSynergyManager>
     {
-        private int bestDoctorTier;
-        private int bestNurseTier;
+        private ActionCardSO readyDoctor;
+        private ActionCardSO readyNurse;
         private bool usedThisShift;
-        private int pendingTier;          // > 0 while waiting for a choice prompt to close
-        private Vector3 pendingPosition;
 
-        /// <summary><c>true</c> once this shift's Team Assessment has started (it can't be used up with no one to assess).</summary>
+        /// <summary>Raised when a Doctor and a Nurse are both On Shift (and again if a stronger one joins the pair).</summary>
+        public event System.Action<ActionCardSO, ActionCardSO> OnTeamReady;
+
+        /// <summary>Raised when the shift's Team Assessment has been used, or the team clocked off.</summary>
+        public event System.Action OnTeamSpent;
+
+        /// <summary><c>true</c> once this shift's Team Assessment has been used on a patient.</summary>
         public bool UsedThisShift => usedThisShift;
 
-        /// <summary>Tier of a Team Assessment waiting to start (0 = none).</summary>
-        public int PendingTier => pendingTier;
+        /// <summary>The strongest Doctor card On Shift this shift (null if none).</summary>
+        public ActionCardSO ReadyDoctor => readyDoctor;
+
+        /// <summary>The strongest Nurse card On Shift this shift (null if none).</summary>
+        public ActionCardSO ReadyNurse => readyNurse;
+
+        /// <summary><c>true</c> while a Doctor and a Nurse are On Shift and the assessment hasn't been used.</summary>
+        public bool TeamReady => !usedThisShift && readyDoctor != null && readyNurse != null;
+
+        /// <summary>The ready team's diagnostic tier (0 when the team isn't ready).</summary>
+        public int ReadyTier => TeamReady ? SynergyTier(readyDoctor.powerTier, readyNurse.powerTier) : 0;
 
         /// <summary>Creates the manager when a board scene loads, so no scene setup is needed.</summary>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -42,20 +56,38 @@ namespace ChiefComplaint.Core
         {
             base.Awake();
             DraggableCard.OnCardPlayed += HandleCardPlayed;
-            if (GameManager.Instance != null) GameManager.Instance.OnShiftChanged += HandleShiftChanged;
+            if (GameManager.Instance != null)
+            {
+                GameManager.Instance.OnShiftChanged += HandleShiftChanged;
+                GameManager.Instance.OnPhaseChanged += HandlePhaseChanged;
+            }
         }
 
         protected override void OnDestroy()
         {
             DraggableCard.OnCardPlayed -= HandleCardPlayed;
-            if (GameManager.Instance != null) GameManager.Instance.OnShiftChanged -= HandleShiftChanged;
+            if (GameManager.Instance != null)
+            {
+                GameManager.Instance.OnShiftChanged -= HandleShiftChanged;
+                GameManager.Instance.OnPhaseChanged -= HandlePhaseChanged;
+            }
             base.OnDestroy();
         }
 
-        private void HandleShiftChanged(int shift)
+        private void HandleShiftChanged(int shift) => ResetTeam();
+
+        // The team clocks off at End Shift: an unused assessment is lost.
+        private void HandlePhaseChanged(GamePhase phase)
         {
-            bestDoctorTier = bestNurseTier = pendingTier = 0;
+            if (phase != GamePhase.Shift) ResetTeam();
+        }
+
+        private void ResetTeam()
+        {
+            bool wasReady = TeamReady;
+            readyDoctor = readyNurse = null;
             usedThisShift = false;
+            if (wasReady) OnTeamSpent?.Invoke();
         }
 
         /// <summary>Records a played card (normally fed by <see cref="DraggableCard.OnCardPlayed"/>; public for tests).</summary>
@@ -63,31 +95,36 @@ namespace ChiefComplaint.Core
 
         private void HandleCardPlayed(ActionCardSO card, Vector3 position)
         {
-            if (usedThisShift || card == null || card.tags == null) return;
+            // An exhausted card never goes On Shift, so it can't join the team.
+            if (usedThisShift || card == null || card.tags == null || card.exhaustsOnUse) return;
 
-            if (card.tags.Contains(CardTag.Doctor)) bestDoctorTier = Mathf.Max(bestDoctorTier, card.powerTier);
-            if (card.tags.Contains(CardTag.Nurse)) bestNurseTier = Mathf.Max(bestNurseTier, card.powerTier);
-            if (bestDoctorTier == 0 || bestNurseTier == 0) return;
+            bool changed = false;
+            if (card.tags.Contains(CardTag.Doctor) && (readyDoctor == null || card.powerTier > readyDoctor.powerTier))
+            {
+                readyDoctor = card;
+                changed = true;
+            }
+            if (card.tags.Contains(CardTag.Nurse) && (readyNurse == null || card.powerTier > readyNurse.powerTier))
+            {
+                readyNurse = card;
+                changed = true;
+            }
 
-            usedThisShift = true;
-            pendingTier = SynergyTier(bestDoctorTier, bestNurseTier);
-            pendingPosition = position;
+            if (!changed || !TeamReady) return;
+            OnTeamReady?.Invoke(readyDoctor, readyNurse);
+            GameFeedback.ShowAt("Team ready: click the pair On Shift", position, GameFeedback.CareColour);
         }
 
-        private void Update() => StartPendingAssessment();
-
-        /// <summary>Starts a waiting Team Assessment unless a "choose one" prompt is still open (run every frame; public for tests).</summary>
-        public void StartPendingAssessment()
+        /// <summary>
+        /// Starts the Team Assessment (the player clicked the ready pair). Returns <c>false</c>, leaving the team ready,
+        /// when it can't start: not ready, another prompt is open, or no Ward patient has a symptom the team can assess.
+        /// </summary>
+        public bool TryBeginTeamAssessment(Vector3 position)
         {
-            // Wait until any "choose one" prompt (e.g. a nurse card's choice) has been answered.
-            if (pendingTier == 0 || ChoicePrompt.IsOpen) return;
-            int tier = pendingTier;
-            pendingTier = 0;
-            BeginAssessment(tier, pendingPosition);
-        }
+            if (!TeamReady || ChoicePrompt.IsOpen || PatientPicker.IsPicking) return false;
+            if (GameManager.Instance != null && !GameManager.Instance.CanInteract) return false;
 
-        private void BeginAssessment(int tier, Vector3 position)
-        {
+            int tier = ReadyTier;
             var maxTier = (SymptomTier)tier;
             var eligible = new List<PatientCardView>();
             var board = GameManager.Instance != null ? GameManager.Instance.boardManager : null;
@@ -97,19 +134,20 @@ namespace ChiefComplaint.Core
 
             if (eligible.Count == 0)
             {
-                // Not used up: the next Doctor or Nurse card this shift tries again once someone is in a Ward bed.
-                usedThisShift = false;
-                GameFeedback.ShowAt("Team ready - no one to assess", position, GameFeedback.CareColour);
-                return;
+                GameFeedback.WarnAt("No one to assess", position);
+                return false;
             }
 
             PatientPicker.Begin(eligible,
                 $"TEAM ASSESSMENT (Tier {tier}): click a highlighted patient to diagnose a hidden symptom.",
                 patient =>
                 {
+                    usedThisShift = true;
                     GameFeedback.ShowAt("Team Assessment!", patient.transform.position, GameFeedback.RewardColour);
                     patient.TeamAssess(maxTier);
+                    OnTeamSpent?.Invoke();
                 });
+            return true;
         }
     }
 }

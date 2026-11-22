@@ -18,7 +18,7 @@ namespace ChiefComplaint.Sim.Bots
 
     /// <summary>
     /// Baseline: plays random legal actions. Ends the shift with a 10% chance per step (otherwise it would end
-    /// most shifts after one action), and buys random affordable items in the staff room.
+    /// most shifts after one action), and buys random affordable items in R&amp;D.
     /// </summary>
     public sealed class RandomBot : IBot
     {
@@ -44,11 +44,15 @@ namespace ChiefComplaint.Sim.Bots
         public int StallAtCures = -1;
         /// <summary>Play Red Tape that only costs Reputation (to thin the deck) when Reputation is comfortably high.</summary>
         public bool PlayReputationRedTape = true;
+        /// <summary>Chance the bot spots a document fault on the intake slip (it then refers out).</summary>
+        public double IntakeAccuracy = 0.95;
+        /// <summary>Chance the bot wrongly refers out a Walk-In whose documents are genuine.</summary>
+        public double IntakeFalseAlarm = 0.02;
     }
 
     /// <summary>
     /// A competent heuristic player: scores every legal action and takes the best one until nothing scores
-    /// above zero, then ends the shift. Staff room spending is delegated to a <see cref="IPurchasePolicy"/>.
+    /// above zero, then ends the shift. R&amp;D spending is delegated to a <see cref="IPurchasePolicy"/>.
     /// </summary>
     public sealed class GreedyBot : IBot
     {
@@ -69,7 +73,8 @@ namespace ChiefComplaint.Sim.Bots
 
         public GameAction Choose(Game game, List<GameAction> legal)
         {
-            if (game.Phase == Phase.StaffRoom) return purchases.Choose(game, legal, rng);
+            if (game.Phase == Phase.ResearchDevelopment) return purchases.Choose(game, legal, rng);
+            if (game.Phase == Phase.IntakeStamp) return ChooseStamp(game, legal);
 
             GameAction best = null;
             double bestScore = 0;
@@ -80,6 +85,15 @@ namespace ChiefComplaint.Sim.Bots
             }
             if (best != null) return best;
             return game.Phase == Phase.TeamAssessment ? GameAction.SkipTeamAssess : GameAction.EndShift;
+        }
+
+        /// <summary>The bot can't read the slip, so it spots a fault with <see cref="GreedyOptions.IntakeAccuracy"/>.</summary>
+        private GameAction ChooseStamp(Game game, List<GameAction> legal)
+        {
+            Patient p = game.PendingIntake;
+            bool refer = p != null && (p.DocumentFault ? rng.NextDouble() < options.IntakeAccuracy : rng.NextDouble() < options.IntakeFalseAlarm);
+            ActionKind kind = refer ? ActionKind.StampRefer : ActionKind.StampAdmit;
+            return legal.First(a => a.Kind == kind);
         }
 
         // ---------------------------------------------------------------------

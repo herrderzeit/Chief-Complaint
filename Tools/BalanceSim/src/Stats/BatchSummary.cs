@@ -67,6 +67,7 @@ namespace ChiefComplaint.Sim.Stats
         public double DeathsInTriagePerRun, DeathsInWardPerRun;
         public double PagesPerRun, CardTreatmentsPerRun, ApOnPagesPerRun;
         public double TeamAssessmentsPerRun, SpawnsSkippedPerRun;
+        public double IntakeReferralsPerRun, IntakeGenuineReferralsPerRun, IntakeFaultyAdmissionsPerRun, IntakeFaultsCaughtPerRun, ClaimsRejectedPerRun;
 
         public static BatchSummary From(string label, IReadOnlyList<RunRecord> runs, int shiftsToWin)
         {
@@ -162,6 +163,11 @@ namespace ChiefComplaint.Sim.Stats
             s.ApOnPagesPerRun = runs.Average(r => r.ApSpentOnPages);
             s.TeamAssessmentsPerRun = runs.Average(r => r.TeamAssessments);
             s.SpawnsSkippedPerRun = runs.Average(r => r.SpawnsSkippedTriageFull);
+            s.IntakeReferralsPerRun = runs.Average(r => r.IntakeReferrals);
+            s.IntakeGenuineReferralsPerRun = runs.Average(r => r.IntakeGenuineReferrals);
+            s.IntakeFaultyAdmissionsPerRun = runs.Average(r => r.IntakeFaultyAdmissions);
+            s.IntakeFaultsCaughtPerRun = runs.Average(r => r.IntakeFaultsCaught);
+            s.ClaimsRejectedPerRun = runs.Average(r => r.ClaimsRejected);
             return s;
         }
     }

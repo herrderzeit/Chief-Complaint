@@ -11,7 +11,7 @@ using static ChiefComplaint.Sim.Tests.Fixtures;
 namespace ChiefComplaint.Sim.Tests
 {
     /// <summary>
-    /// Simulator parity for the balance-fix round: mid-shift draws don't reshuffle, the Reputation gate counts
+    /// Simulator parity for the balance-fix round: mid-shift draws can't loop (played cards wait On Shift), the Reputation gate counts
     /// effect losses, End Shift AP carries over, paused patients still run OnTurnEnd triggers, Team Assessment
     /// isn't wasted, the final shift has no extra arrival and no last decay, the new paging costs and price terms,
     /// the GameConfig fallbacks and the focus experiment's copy limit.
@@ -20,10 +20,10 @@ namespace ChiefComplaint.Sim.Tests
     {
         private static readonly GameData Project = new ProjectLoader(ProjectLoader.FindProjectRoot(Directory.GetCurrentDirectory())).Load();
 
-        private static void EndShiftAndSkipStaffRoom(Game g)
+        private static void EndShiftAndSkipResearchDevelopment(Game g)
         {
             g.Apply(GameAction.EndShift);
-            if (g.Phase == Phase.StaffRoom) g.Apply(GameAction.LeaveStaffRoom);
+            if (g.Phase == Phase.ResearchDevelopment) g.Apply(GameAction.LeaveResearchDevelopment);
         }
 
         private sealed class SpawnCounter : RunObserverBase
@@ -36,7 +36,7 @@ namespace ChiefComplaint.Sim.Tests
         // ------------------------------------------------------------------ 1. mid-shift draws
 
         [Fact]
-        public void DrawCards_without_reshuffle_leaves_the_discard_pile_alone()
+        public void DrawCards_mid_shift_reshuffles_the_discard_pile_into_an_empty_draw_pile()
         {
             var g = Start(Content(new[] { Diagnose(1) }, Patient(stability: 50)));
             Assert.Empty(g.DrawPile); // the one-card deck is all in hand
@@ -44,18 +44,17 @@ namespace ChiefComplaint.Sim.Tests
             g.DiscardPile.Add(discarded);
             int hand = g.Hand.Count;
 
-            g.DrawCards(1, reshuffleDiscard: false);
-            Assert.Equal(hand, g.Hand.Count);
-            Assert.Equal(new[] { discarded }, g.DiscardPile);
-
-            g.DrawCards(1); // the start-of-shift draw does reshuffle
+            g.DrawCards(1); // On Shift rules: every draw may reshuffle the discard pile
             Assert.Equal(hand + 1, g.Hand.Count);
             Assert.Contains(discarded, g.Hand);
             Assert.Empty(g.DiscardPile);
+
+            g.DrawCards(1); // both piles empty: nothing to draw
+            Assert.Equal(hand + 1, g.Hand.Count);
         }
 
         [Fact]
-        public void Card_draw_mid_shift_does_not_reshuffle_but_the_next_hand_does()
+        public void Card_draw_mid_shift_reshuffles_the_discard_but_never_the_played_card()
         {
             CardDef drawer = Doctor();
             drawer.CardsToDraw = 1;
@@ -64,10 +63,13 @@ namespace ChiefComplaint.Sim.Tests
             g.DiscardPile.Add(discarded);
 
             Assert.True(g.PlayCard(drawer, null));
-            Assert.Empty(g.Hand);
-            Assert.Contains(discarded, g.DiscardPile);
+            Assert.Equal(new[] { discarded }, g.Hand);       // the mid-shift draw reshuffled the discard pile
+            Assert.Equal(new[] { drawer }, g.OnShiftPile);   // the played card waits On Shift
+            Assert.Empty(g.DiscardPile);
+            Assert.Empty(g.DrawPile);
 
-            EndShiftAndSkipStaffRoom(g);
+            EndShiftAndSkipResearchDevelopment(g);
+            Assert.Empty(g.OnShiftPile);
             Assert.Contains(discarded, g.Hand);
             Assert.Contains(drawer, g.Hand);
         }
@@ -96,7 +98,8 @@ namespace ChiefComplaint.Sim.Tests
 
             Assert.Equal(2, plays);
             Assert.Empty(g.Hand);
-            Assert.Equal(2, g.DiscardPile.Count);
+            Assert.Equal(2, g.OnShiftPile.Count);
+            Assert.Empty(g.DiscardPile);
         }
 
         // ------------------------------------------------------------------ 2. Reputation gate counts effect losses
@@ -154,13 +157,13 @@ namespace ChiefComplaint.Sim.Tests
 
             g.Apply(GameAction.EndShift);
             Assert.True(p.Removed, "Fixture: the patient should be discharged at End Shift.");
-            Assert.Equal(Phase.StaffRoom, g.Phase);
+            Assert.Equal(Phase.ResearchDevelopment, g.Phase);
 
-            g.Apply(GameAction.LeaveStaffRoom);
+            g.Apply(GameAction.LeaveResearchDevelopment);
             Assert.Equal(2, g.Shift);
             Assert.Equal(data.Config.BaseAP + 2, g.AP);
 
-            EndShiftAndSkipStaffRoom(g);
+            EndShiftAndSkipResearchDevelopment(g);
             Assert.Equal(data.Config.BaseAP, g.AP); // carried once, not every shift
         }
 
@@ -177,7 +180,7 @@ namespace ChiefComplaint.Sim.Tests
             Assert.True(g.PlayCard(g.Hand[0], p));
             Assert.True(p.ClockPaused);
 
-            EndShiftAndSkipStaffRoom(g);
+            EndShiftAndSkipResearchDevelopment(g);
 
             Assert.Equal(10, p.Stability);
             Assert.False(p.ClockPaused);
@@ -201,7 +204,7 @@ namespace ChiefComplaint.Sim.Tests
             for (int shift = 2; shift <= 15; shift++)
             {
                 int before = g.Patients.Count;
-                EndShiftAndSkipStaffRoom(g);
+                EndShiftAndSkipResearchDevelopment(g);
                 Assert.Equal(shift, g.Shift);
                 arrivals[shift] = g.Patients.Count - before;
             }
@@ -226,7 +229,7 @@ namespace ChiefComplaint.Sim.Tests
             g.Start();
             counter.Skipped = 0;
 
-            EndShiftAndSkipStaffRoom(g);
+            EndShiftAndSkipResearchDevelopment(g);
 
             Assert.Equal(Phase.Lost, g.Phase);
             Assert.Equal(1, counter.Skipped);
@@ -244,7 +247,7 @@ namespace ChiefComplaint.Sim.Tests
             data.Config.TriageSlots = 200;
             data.Config.ShiftsToWin = shiftsToWin;
             var g = Start(data);
-            while (g.Shift < reachShift && !g.IsOver) EndShiftAndSkipStaffRoom(g);
+            while (g.Shift < reachShift && !g.IsOver) EndShiftAndSkipResearchDevelopment(g);
             Assert.Equal(reachShift, g.Shift);
             Assert.Equal(expected, g.IsFinalShift);
         }
@@ -260,7 +263,7 @@ namespace ChiefComplaint.Sim.Tests
             var g = Start(data);
             Patient p = g.Patients.Single();
 
-            EndShiftAndSkipStaffRoom(g);
+            EndShiftAndSkipResearchDevelopment(g);
             Assert.Equal(2, g.Shift);
             Assert.Equal(1, p.Stability);
             int reputation = g.Reputation;
@@ -347,8 +350,8 @@ namespace ChiefComplaint.Sim.Tests
             for (int visit = 0; visit < 3; visit++)
             {
                 g.Apply(GameAction.EndShift);
-                Assert.Equal(Phase.StaffRoom, g.Phase);
-                for (int guard = 0; guard < 30 && g.Phase == Phase.StaffRoom; guard++)
+                Assert.Equal(Phase.ResearchDevelopment, g.Phase);
+                for (int guard = 0; guard < 30 && g.Phase == Phase.ResearchDevelopment; guard++)
                     g.Apply(policy.Choose(g, g.LegalActions(), rng));
                 Assert.Equal(Phase.Shift, g.Phase);
             }

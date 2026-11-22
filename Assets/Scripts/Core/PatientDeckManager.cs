@@ -5,7 +5,7 @@ using ChiefComplaint.Cards.Data;
 using ChiefComplaint.Cards.Interaction;
 using ChiefComplaint.Cards.Views;
 using ChiefComplaint.Core;
-using ChiefComplaint.StaffRoom;
+using ChiefComplaint.ResearchDevelopment;
 using ChiefComplaint.UI;
 using ChiefComplaint.Utils;
 
@@ -78,6 +78,39 @@ namespace ChiefComplaint.Core
             get => traumaFlightShiftThreshold;
             set => traumaFlightShiftThreshold = Mathf.Max(0, value);
         }
+
+        [Header("Paramedic Handover")]
+        [Tooltip("How often Ambulances and Trauma Flights arrive with a full, rushed or no handover. Defaults are used if left empty.")]
+        [SerializeField] private HandoverRulesSO handoverRules;
+        private readonly System.Random handoverRng = new System.Random();
+        // Code-default rules when no asset is assigned; kept out of the serialised field so the scene never holds it.
+        private HandoverRulesSO defaultHandoverRules;
+
+        /// <summary>The handover rules in use (an in-memory default if none is assigned).</summary>
+        public HandoverRulesSO HandoverRules
+        {
+            get
+            {
+                if (handoverRules != null) return handoverRules;
+                if (defaultHandoverRules == null)
+                {
+                    defaultHandoverRules = ScriptableObject.CreateInstance<HandoverRulesSO>();
+                    defaultHandoverRules.hideFlags = HideFlags.DontSave;
+                }
+                return defaultHandoverRules;
+            }
+            set => handoverRules = value;
+        }
+
+        protected override void OnDestroy()
+        {
+            if (defaultHandoverRules != null) DestroyImmediate(defaultHandoverRules);
+            base.OnDestroy();
+        }
+
+        /// <summary>Rolls what the paramedics hand over for <paramref name="patient"/> on arrival (Walk-Ins: none).</summary>
+        public HandoverKind RollHandover(PatientCardSO patient) =>
+            patient == null ? HandoverKind.None : HandoverRules.Roll(patient.escalationPhase, handoverRng);
 
         /// <summary>
         /// Called by GameManager at the start of each shift, so the run escalates over time even if the player

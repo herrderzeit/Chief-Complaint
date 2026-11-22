@@ -32,5 +32,5 @@ When generating card or slot art with any image-generation tool:
 
 ## 4. Implementation
 - **No Transform scaling hacks:** never change `Transform.localScale` of a card or slot to make it fit. Scale stays `(1, 1, 1)`.
-- **Control size via resolution and PPU:** set the physical bounds only through the sprite's pixel resolution and the `Pixels Per Unit` setting in its Texture Importer (use `unity command set_import_settings` while the Editor is connected).
+- **Control size via resolution and PPU:** set the physical bounds only through the sprite's pixel resolution and the `Pixels Per Unit` setting in its Texture Importer (use `unity command asset set_import_settings` while the Editor is connected).
 - **9-slicing:** where possible, set a `spriteBorder`, use `SpriteDrawMode.Sliced` on the `SpriteRenderer`, and set `SpriteRenderer.size` to the target world units (for example `3.2, 4.2`).

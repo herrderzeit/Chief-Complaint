@@ -7,7 +7,7 @@ disable-model-invocation: true
 
 # New Card Workflow
 
-You are the lead (cc-card-engine-specialist, see `CLAUDE.md`). Take one action card from idea to a tested, playable card in the staff room market. Use Australian English. Keep the task list updated with steps named by what they do (for example "Create the card asset"), not by who does them.
+You are the lead (cc-card-engine-specialist, see `CLAUDE.md`). Take one action card from idea to a tested, playable card in R&D market. Use Australian English. Keep the task list updated with steps named by what they do (for example "Create the card asset"), not by who does them.
 
 ## Step 0: Pin down the card (you)
 
@@ -42,7 +42,7 @@ Delegate with the Agent tool (`subagent_type: cc-medical-data-scraper`). The bri
 
 Load `unity:unity-cli` if you need command syntax for the steps below.
 
-1. Add the card to a new `StaffRoomManager.supplyPiles` entry (card, unlock stage, max stock) in `MainBoard.unity` through `unity command` (or to its base card's `upgradesTo` if it is an upgrade). Ask the user before saving the scene if it might hold their own unsaved edits.
+1. Add the card to a new `ResearchDevelopmentManager.supplyPiles` entry (card, unlock stage, max stock) in `MainBoard.unity` through `unity command` (or to its base card's `upgradesTo` if it is an upgrade). Ask the user before saving the scene if it might hold their own unsaved edits.
 2. Read every diff the subagents made. Recompile, run the EditMode tests, and fix or send back anything wrong.
 3. Run the simulator: `dotnet run --project Tools/BalanceSim -c Release -- report --runs 2000` and compare the smart, random and nobuy win rates with the previous report. Note how often the new card is bought.
 4. Play-mode check: enter play mode, put the card in hand, play it on a legal and an illegal target, and capture the game view. Exit play mode.

@@ -135,16 +135,16 @@ namespace ChiefComplaint.Tests.EditMode
         }
 
         [Test]
-        public void EnterStaffRoom_LocksBoardAndOnlyWorksFromShift()
+        public void EnterResearchDevelopment_LocksBoardAndOnlyWorksFromShift()
         {
-            gm.EnterStaffRoom();
-            Assert.AreEqual(GamePhase.StaffRoom, gm.CurrentPhase);
+            gm.EnterResearchDevelopment();
+            Assert.AreEqual(GamePhase.ResearchDevelopment, gm.CurrentPhase);
             Assert.IsFalse(gm.CanInteract);
 
-            // A second call (already in the staff room) must not change anything or raise another event.
+            // A second call (already in R&D) must not change anything or raise another event.
             int phaseChanges = 0;
             gm.OnPhaseChanged += _ => phaseChanges++;
-            gm.EnterStaffRoom();
+            gm.EnterResearchDevelopment();
             Assert.AreEqual(0, phaseChanges);
         }
 

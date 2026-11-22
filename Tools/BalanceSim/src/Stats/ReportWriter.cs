@@ -80,6 +80,10 @@ namespace ChiefComplaint.Sim.Stats
                               $"Symptoms treated with cards {F(b.CardTreatmentsPerRun)}, by paging {F(b.PagesPerRun)} ({F(b.ApOnPagesPerRun)} AP). " +
                               $"Team Assessments {F(b.TeamAssessmentsPerRun)}. Spawns skipped because Triage was full {F(b.SpawnsSkippedPerRun, "0.00")}.");
                 sb.AppendLine();
+                sb.AppendLine($"Intake per run: referred out {F(b.IntakeReferralsPerRun, "0.00")} (faults caught {F(b.IntakeFaultsCaughtPerRun, "0.00")}, " +
+                              $"genuine turned away {F(b.IntakeGenuineReferralsPerRun, "0.00")}), admitted on faulty documents {F(b.IntakeFaultyAdmissionsPerRun, "0.00")}, " +
+                              $"claims rejected for cover {F(b.ClaimsRejectedPerRun, "0.00")}.");
+                sb.AppendLine();
                 if (b.CardsPlayedPerRun.Count > 0)
                 {
                     sb.AppendLine("Cards played per run: " + string.Join(", ", b.CardsPlayedPerRun.Take(14).Select(kv => $"{kv.Key} {F(kv.Value)}")) + ".");

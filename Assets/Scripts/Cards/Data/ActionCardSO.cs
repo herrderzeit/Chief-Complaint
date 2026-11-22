@@ -91,8 +91,8 @@ namespace ChiefComplaint.Cards.Data
     [Header("Effects (Strategy Pattern)")]
     public System.Collections.Generic.List<ChiefComplaint.Cards.Effects.CardEffectSO> effects = new System.Collections.Generic.List<ChiefComplaint.Cards.Effects.CardEffectSO>();
 
-    [Header("Staff Room Upgrades")]
-    [Tooltip("The card this upgrades into when paying Funding in the Staff Room.")]
+    [Header("R&D Upgrades")]
+    [Tooltip("The card this upgrades into when paying Funding in R&D.")]
     [FormerlySerializedAs("directDraftUpgrade")] public ActionCardSO upgradesTo;
     [Tooltip("The Funding cost to upgrade to the upgradesTo card.")]
     [FormerlySerializedAs("draftUpgradeCost")] public int upgradeCost = 5;
@@ -122,7 +122,7 @@ namespace ChiefComplaint.Cards.Data
     /// </list>
     /// RedTape cards always return 0. All other results are clamped to a minimum of 2.
     /// </summary>
-    /// <returns>The Funding cost to purchase this card during a staff room.</returns>
+    /// <returns>The Funding cost to purchase this card during an R&amp;D.</returns>
     /// <summary>
     /// What playing this card on the play zone gives, one result per line (e.g. "+3 AP" / "-2 Rep"), for the
     /// drag preview. Empty if the card does nothing without a target.

@@ -45,13 +45,36 @@ namespace ChiefComplaint.Sim.Data
         public int TriageSlots = 5;
         public int WardSlots = 4;
 
-        // StaffRoomManager (const MARKET_SIZE)
+        // ResearchDevelopmentManager (const MARKET_SIZE)
         public int MarketSize = 5;
 
         // DepartmentFallbackButton ("Page the on-call team" cost by symptom tier)
         public int PageCostTier1 = 2;
         public int PageCostTier2 = 3;
         public int PageCostTier3 = 3;
+
+        // IntakeManager / IntakeRulesSO (off when the scene has no IntakeManager)
+        public bool IntakeEnabled = false;
+        public float IntakeFaultChanceStart = 0.20f;
+        public float IntakeFaultChancePerShift = 0.01f;
+        public float IntakeFaultChanceCap = 0.30f;
+        public int IntakeGenuineReferralPenalty = 2;
+        public int IntakeRedTapePerFaultyAdmission = 1;
+        public int IntakeCoverValidWeight = 80;
+        public int IntakeCoverExpiredWeight = 10;
+        public int IntakeCoverNoneWeight = 10;
+
+        // PatientDeckManager / HandoverRulesSO: relative weights of a full, rushed or no paramedic handover
+        public int HandoverAmbulanceFullWeight = 7;
+        public int HandoverAmbulanceRushedWeight = 20;
+        public int HandoverAmbulanceNoneWeight = 73;
+        public int HandoverTraumaFlightFullWeight = 65;
+        public int HandoverTraumaFlightRushedWeight = 20;
+        public int HandoverTraumaFlightNoneWeight = 15;
+
+        /// <summary>Mirrors <c>IntakeRulesSO.FaultChance</c>.</summary>
+        public float IntakeFaultChance(int shift) =>
+            Math.Min(IntakeFaultChanceCap, IntakeFaultChanceStart + IntakeFaultChancePerShift * Math.Max(0, shift - 1));
 
         // PatientCardView
         public int LowStabilityThreshold = 3;

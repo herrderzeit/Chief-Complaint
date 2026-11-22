@@ -6,7 +6,7 @@ using ChiefComplaint.Cards.Data;
 using ChiefComplaint.Cards.Interaction;
 using ChiefComplaint.Cards.Views;
 using ChiefComplaint.Core;
-using ChiefComplaint.StaffRoom;
+using ChiefComplaint.ResearchDevelopment;
 using ChiefComplaint.UI;
 using ChiefComplaint.Utils;
 
@@ -28,6 +28,9 @@ namespace ChiefComplaint.Cards.Views
         [Header("Runtime State")]
         public Transform assignedWardSlot;
         public int diagnosedCount = 0;
+
+        /// <summary>The paramedic handover this patient arrived with (always None for Walk-Ins).</summary>
+        public HandoverKind Handover { get; private set; }
         public int currentStability;
         public int maxStability;
         public int decayRate;
@@ -42,6 +45,9 @@ namespace ChiefComplaint.Cards.Views
         /// "In Use") and cannot be moved until <see cref="ResolveSurgery"/> runs when the shift ends.
         /// </summary>
         public bool isInSurgery = false;
+
+        /// <summary>The documents this patient brought to the Ward (created at their first bed), or <c>null</c>.</summary>
+        [System.NonSerialized] public ChiefComplaint.Intake.IntakeForm intakeForm;
 
         /// <summary><c>true</c> when the patient is in surgery with every symptom treated, waiting to be discharged at End Shift.</summary>
         public bool isAwaitingDischarge => isInSurgery && assignedSymptoms.Count == 0;
@@ -109,13 +115,16 @@ namespace ChiefComplaint.Cards.Views
         /// <param name="symptoms">The symptom cards assigned to this encounter.</param>
         /// <param name="tiers">Severity tiers corresponding 1-to-1 with <paramref name="symptoms"/>.</param>
         /// <param name="subCardPrefab">Prefab used to instantiate each <see cref="SymptomSubCardView"/>.</param>
-        public void InitialiseCard(PatientCardSO patient, List<SymptomCardSO> symptoms, List<SymptomTier> tiers, GameObject subCardPrefab)
+        /// <param name="handover">What the paramedics handed over (rolled by <see cref="PatientDeckManager.RollHandover"/>).</param>
+        public void InitialiseCard(PatientCardSO patient, List<SymptomCardSO> symptoms, List<SymptomTier> tiers, GameObject subCardPrefab,
+            HandoverKind handover = HandoverKind.None)
         {
             patientData = patient;
             assignedSymptoms = symptoms;
             assignedTiers = tiers;
             diagnosedCount = 0;
             isInSurgery = false;
+            intakeForm = null;
 
             // Sort symptoms mechanically so lower tiers must be diagnosed first.
             // Simple bubble sort is fine for 1-4 items.
@@ -138,10 +147,19 @@ namespace ChiefComplaint.Cards.Views
                 }
             }
 
-            // Paramedic handover: the primary (highest-tier) symptom arrives already diagnosed.
-            // Moving it to the front keeps the remaining hidden symptoms sorted by tier.
-            if (patientData.arrivesWithHandover && assignedSymptoms.Count > 0)
+            // Paramedic handover, rolled on arrival (see HandoverRulesSO).
+            Handover = handover;
+            if (handover == HandoverKind.Rushed)
             {
+                // Rushed: only the minor symptoms were passed on. They already lead the sorted list, so no reordering.
+                diagnosedCount = ChiefComplaint.Cards.Data.Handover.RushedRevealCount(assignedTiers);
+                // Nothing minor to pass on (one symptom, or all one tier): it is no handover at all, so no label.
+                if (diagnosedCount == 0) Handover = HandoverKind.None;
+            }
+            else if (handover == HandoverKind.Full && assignedSymptoms.Count > 0)
+            {
+                // Full: the primary (highest-tier) symptom arrives already diagnosed.
+                // Moving it to the front keeps the remaining hidden symptoms sorted by tier.
                 int last = assignedSymptoms.Count - 1;
                 var primarySym = assignedSymptoms[last];
                 var primaryTier = assignedTiers[last];
@@ -622,7 +640,12 @@ namespace ChiefComplaint.Cards.Views
                             if (GameManager.Instance != null) GameManager.Instance.SpendReputation(amount);
                             break;
                         case PatientTriggerEffect.DrawCard:
-                            if (DeckManager.Instance != null) DeckManager.Instance.DrawCards(amount, reshuffleDiscard: false);
+                            if (DeckManager.Instance != null)
+                            {
+                                int drawn = DeckManager.Instance.DrawCards(amount);
+                                // Only speak up when the deck ran out; a successful trigger draw stays quiet as before.
+                                if (drawn < amount) GameFeedback.WarnAt(GameFeedback.NoCardDrawn, transform.position);
+                            }
                             break;
                         case PatientTriggerEffect.ChangeStability:
                             ApplyStabilisation(trigger.effectValue);
@@ -665,15 +688,18 @@ namespace ChiefComplaint.Cards.Views
             if (GameManager.Instance != null)
             {
                 int modifier = 0;
+                DischargeRating rating = DischargeRating.Standard;
 
                 if (currentStability >= (maxStability / 2f))
                 {
                     modifier = 1;
+                    rating = DischargeRating.FastStabilisation;
                     GameLog.Info("Bonus awarded for fast stabilisation!");
                 }
                 else if (currentStability <= BarelyStableThreshold)
                 {
                     modifier = -1;
+                    rating = DischargeRating.BarelyStable;
                     GameLog.Warn("Reward reduced for discharging a barely-stable patient.");
                 }
 
@@ -683,9 +709,20 @@ namespace ChiefComplaint.Cards.Views
 
                 int fundingReward = GameManager.Instance.GetFundingReward(patientData.escalationPhase);
                 int fundingGained = Mathf.Max(0, fundingReward + modifier);
+                // Expired or missing health cover: the claim is rejected, so the cure pays no Funding.
+                bool claimRejected = intakeForm != null && !intakeForm.CoverPays(GameManager.Instance.CurrentShift);
+                if (claimRejected) fundingGained = 0;
                 GameManager.Instance.AddFunding(fundingGained);
-                GameFeedback.ShowAt($"{patientData.patientName} cured!", transform.position, GameFeedback.RewardColour);
-                GameFeedback.ShowAt($"+{fundingGained} Funding  +{repGained} Rep", transform.position, GameFeedback.RewardColour);
+
+                // At End Shift the cure goes into the shift report dialog instead of floating popups.
+                var record = new DischargeRecord(patientData.patientName, patientData.chiefComplaint, patientData.escalationPhase,
+                    repGained, fundingGained, rating, claimRejected, currentStability, maxStability);
+                if (!GameManager.Instance.RecordDischarge(record))
+                {
+                    if (claimRejected) GameFeedback.WarnAt("Claim rejected: no valid health cover", transform.position);
+                    GameFeedback.ShowAt($"{patientData.patientName} cured!", transform.position, GameFeedback.RewardColour);
+                    GameFeedback.ShowAt($"+{fundingGained} Funding  +{repGained} Rep", transform.position, GameFeedback.RewardColour);
+                }
             }
 
             if (PatientDeckManager.Instance != null)
@@ -693,6 +730,17 @@ namespace ChiefComplaint.Cards.Views
                 PatientDeckManager.Instance.PatientSuccessfullyCured(patientData);
             }
 
+            OnRemoved?.Invoke(this);
+            if (BoardView.Instance != null) BoardView.Instance.ReleasePatientCard(this);
+            else DestroyCard();
+        }
+
+        /// <summary>Sends the patient to another service from their Ward bed without treatment (no rewards). Used by the intake check.</summary>
+        public void Refer()
+        {
+            if (isRemoved) return;
+            isRemoved = true;
+            GameLog.Info($"{patientData.patientName} was referred out.");
             OnRemoved?.Invoke(this);
             if (BoardView.Instance != null) BoardView.Instance.ReleasePatientCard(this);
             else DestroyCard();

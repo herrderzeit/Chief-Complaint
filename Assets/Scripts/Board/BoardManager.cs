@@ -5,7 +5,7 @@ using ChiefComplaint.Cards.Data;
 using ChiefComplaint.Cards.Interaction;
 using ChiefComplaint.Cards.Views;
 using ChiefComplaint.Core;
-using ChiefComplaint.StaffRoom;
+using ChiefComplaint.ResearchDevelopment;
 using ChiefComplaint.UI;
 using ChiefComplaint.Utils;
 
@@ -44,7 +44,7 @@ namespace ChiefComplaint.Board
 
         /// <summary>
         /// Ends every surgery stay: fully treated patients are discharged (paying their rewards) and the
-        /// rest return to their beds. Called when End Shift is pressed, before the staff room opens.
+        /// rest return to their beds. Called when End Shift is pressed, before R&amp;D opens.
         /// </summary>
         public void ResolveSurgeries()
         {
@@ -163,7 +163,8 @@ namespace ChiefComplaint.Board
             view.OnRemoved += HandlePatientRemoved;
             view.OnStabilityChanged += HandleStabilityChanged;
 
-            view.InitialiseCard(randomPatient, drawnSymptoms, drawnTiers, null); // Prefab logic handled in BoardView
+            HandoverKind handover = PatientDeckManager.Instance.RollHandover(randomPatient);
+            view.InitialiseCard(randomPatient, drawnSymptoms, drawnTiers, null, handover); // Prefab logic handled in BoardView
 
             // A new arrival may already be critical, so refresh the Code Blue count straight away.
             NotifyCodeBlueStatus();

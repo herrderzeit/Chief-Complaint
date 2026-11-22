@@ -8,23 +8,23 @@ using ChiefComplaint.Cards.Data;
 using ChiefComplaint.Cards.Interaction;
 using ChiefComplaint.Cards.Views;
 using ChiefComplaint.Core;
-using ChiefComplaint.StaffRoom;
+using ChiefComplaint.ResearchDevelopment;
 using ChiefComplaint.UI;
 using ChiefComplaint.Utils;
 
-namespace ChiefComplaint.StaffRoom
+namespace ChiefComplaint.ResearchDevelopment
 {
     /// <summary>
-    /// Controls the inter-shift staff room: the "supply room" market. Every purchasable card has a pile with
+    /// Controls the inter-shift R&amp;D: the "supply room" market. Every purchasable card has a pile with
     /// limited stock (<see cref="SupplyRoom"/>); piles unlock as the run escalates and restock between visits.
     /// Prices come from <see cref="ActionCardSO.CalculateMarketPrice"/>. Bought copies wait in a cart (Funding
     /// already spent, refundable) and join the discard pile when the next shift starts.
     /// </summary>
     [UnityEngine.Scripting.APIUpdating.MovedFrom(true, null, null, null)]
-    public class StaffRoomManager : MonoBehaviour
+    public class ResearchDevelopmentManager : MonoBehaviour
     {
         [Header("UI References")]
-        [FormerlySerializedAs("draftPanel")] public GameObject staffRoomPanel;
+        [FormerlySerializedAs("staffRoomPanel"), FormerlySerializedAs("draftPanel")] public GameObject researchDevelopmentPanel;
         [Tooltip("One market offer; an instance is spawned into the market container for each card on sale.")]
         public MarketCardView marketCardPrefab;
         public Transform marketContainer;
@@ -41,7 +41,7 @@ namespace ChiefComplaint.StaffRoom
         private readonly List<MarketCardView> marketCards = new List<MarketCardView>();
         private readonly List<ActionCardSO> boughtBuffer = new List<ActionCardSO>();
 
-        /// <summary>The supply room's runtime state (null until the first staff room visit).</summary>
+        /// <summary>The supply room's runtime state (null until the first R&amp;D visit).</summary>
         public SupplyRoom Supply => supplyRoom;
 
         // -------------------------------------------------------------------------
@@ -51,7 +51,7 @@ namespace ChiefComplaint.StaffRoom
         private void Start()
         {
             // The panel stays visible in the scene for editing; a run always begins in the shift phase.
-            if (staffRoomPanel != null) staffRoomPanel.SetActive(false);
+            if (researchDevelopmentPanel != null) researchDevelopmentPanel.SetActive(false);
         }
 
         private void OnEnable()
@@ -76,16 +76,16 @@ namespace ChiefComplaint.StaffRoom
         // -------------------------------------------------------------------------
 
         /// <summary>
-        /// Opens the staff room panel: unlocks piles for the escalation stage reached, restocks open piles and
+        /// Opens R&amp;D panel: unlocks piles for the escalation stage reached, restocks open piles and
         /// rebuilds the market cards.
         /// </summary>
-        public void OpenStaffRoom()
+        public void OpenResearchDevelopment()
         {
             if (endShiftButton != null)
             {
                 endShiftButton.SetActive(false);
             }
-            staffRoomPanel.SetActive(true);
+            researchDevelopmentPanel.SetActive(true);
 
             supplyRoom ??= new SupplyRoom(supplyPiles);
             var reached = PatientDeckManager.Instance != null ? PatientDeckManager.Instance.CurrentEscalation : EscalationType.WalkIn;
@@ -147,10 +147,10 @@ namespace ChiefComplaint.StaffRoom
         }
 
         /// <summary>
-        /// Commits all pending purchases to the player's discard pile, closes the staff room panel,
+        /// Commits all pending purchases to the player's discard pile, closes R&amp;D panel,
         /// and triggers the next shift via <see cref="GameManager.StartNewShift"/>.
         /// </summary>
-        public void CloseStaffRoomAndStartShift()
+        public void CloseResearchDevelopmentAndStartShift()
         {
             boughtBuffer.Clear();
             supplyRoom?.CommitCart(boughtBuffer);
@@ -161,7 +161,7 @@ namespace ChiefComplaint.StaffRoom
             }
             boughtBuffer.Clear();
 
-            staffRoomPanel.SetActive(false);
+            researchDevelopmentPanel.SetActive(false);
             if (endShiftButton != null)
             {
                 endShiftButton.SetActive(true);

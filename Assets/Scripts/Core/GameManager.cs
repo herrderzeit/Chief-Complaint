@@ -6,7 +6,7 @@ using ChiefComplaint.Cards.Data;
 using ChiefComplaint.Cards.Interaction;
 using ChiefComplaint.Cards.Views;
 using ChiefComplaint.Core;
-using ChiefComplaint.StaffRoom;
+using ChiefComplaint.ResearchDevelopment;
 using ChiefComplaint.UI;
 using ChiefComplaint.Utils;
 
@@ -18,8 +18,8 @@ namespace ChiefComplaint.Core
     {
         /// <summary>The player is working a shift: cards and patients can be dragged.</summary>
         Shift,
-        /// <summary>The inter-shift staff room panel is open.</summary>
-        StaffRoom,
+        /// <summary>The inter-shift R&amp;D panel is open.</summary>
+        ResearchDevelopment,
         /// <summary>The hospital has gone bankrupt; the run is over.</summary>
         GameOver,
         /// <summary>A tutorial dialog or prompt is currently active.</summary>
@@ -30,7 +30,7 @@ namespace ChiefComplaint.Core
 
     /// <summary>
     /// Central game orchestrator. Owns the AP and Reputation economy, drives the
-    /// shift loop, and delegates board/staff room control to its sub-managers.
+    /// shift loop, and delegates board/R&amp;D control to its sub-managers.
     /// </summary>
     [UnityEngine.Scripting.APIUpdating.MovedFrom(true, null, null, null)]
     public class GameManager : Singleton<GameManager>
@@ -40,7 +40,7 @@ namespace ChiefComplaint.Core
 
         [Header("Sub-Managers")]
         public BoardManager boardManager;
-        [FormerlySerializedAs("draftManager")] public StaffRoomManager staffRoomManager;
+        [FormerlySerializedAs("staffRoomManager"), FormerlySerializedAs("draftManager")] public ResearchDevelopmentManager researchDevelopmentManager;
 
         [Header("Game Over")]
         /// <summary>The full-screen Game Over overlay. Assign in the Inspector.</summary>
@@ -57,6 +57,31 @@ namespace ChiefComplaint.Core
 
         /// <summary>Raised whenever <see cref="CurrentPhase"/> changes.</summary>
         public event System.Action<GamePhase> OnPhaseChanged;
+
+        /// <summary>
+        /// Raised at End Shift, before R&amp;D panel opens, with the patients discharged and the intake audit.
+        /// The report instance is reused every shift: read it in the handler, don't keep it.
+        /// </summary>
+        public event System.Action<ShiftReport> OnShiftReportReady;
+
+        private readonly ShiftReport shiftReport = new ShiftReport();
+
+        /// <summary>The report for the most recent End Shift.</summary>
+        public ShiftReport LastShiftReport => shiftReport;
+
+        /// <summary>True while End Shift is resolving surgeries, so discharges go into the shift report.</summary>
+        public bool IsResolvingShiftEnd => resolvingShiftEnd;
+
+        /// <summary>
+        /// Adds a discharge to the shift report. Returns <c>true</c> when it was recorded (End Shift is resolving),
+        /// in which case the report dialog shows it and the caller should skip its floating popups.
+        /// </summary>
+        public bool RecordDischarge(in DischargeRecord record)
+        {
+            if (!resolvingShiftEnd) return false;
+            shiftReport.Add(record);
+            return true;
+        }
 
         [Header("Economy Stats")]
         /// <summary>Action Points restored to the player at the start of every shift.</summary>
@@ -120,7 +145,8 @@ namespace ChiefComplaint.Core
         public GamePhase CurrentPhase { get; private set; } = GamePhase.Shift;
 
         /// <summary><c>true</c> when the board (cards and patients) may be interacted with.</summary>
-        public bool CanInteract => CurrentPhase == GamePhase.Shift && !ChoicePrompt.IsOpen && !PatientPicker.IsPicking;
+        public bool CanInteract => CurrentPhase == GamePhase.Shift && !ChoicePrompt.IsOpen && !PatientPicker.IsPicking
+            && !ChiefComplaint.Intake.IntakeManager.IsAwaitingStamp;
 
         private bool isGameOver = false;
 
@@ -170,7 +196,7 @@ namespace ChiefComplaint.Core
                     QuitGame();
                     break;
                 case GamePhase.Shift:
-                case GamePhase.StaffRoom:
+                case GamePhase.ResearchDevelopment:
                     phaseBeforePause = CurrentPhase;
                     SetPhase(GamePhase.Paused);
                     ChoicePrompt.Show("Quit the game?",
@@ -266,20 +292,23 @@ namespace ChiefComplaint.Core
         /// <summary><c>true</c> during the last shift of a run with a win condition.</summary>
         public bool IsFinalShift => shiftsToWin > 0 && currentShift >= shiftsToWin;
 
-        /// <summary>Opens the inter-shift staff room panel. Ignored unless a shift is in progress.</summary>
-        public void EnterStaffRoom()
+        /// <summary>Opens the inter-shift R&amp;D panel. Ignored unless a shift is in progress.</summary>
+        public void EnterResearchDevelopment()
         {
             if (CurrentPhase != GamePhase.Shift) return;
+            // A patient's documents must be stamped before the shift can end.
+            if (ChiefComplaint.Intake.IntakeManager.IsAwaitingStamp) return;
 
             // Ending the shift abandons any pending patient pick.
             PatientPicker.Cancel();
 
-            // Patients finish their surgeries: discharges pay out before the staff room opens.
+            // Patients finish their surgeries: discharges pay out before R&D opens.
+            shiftReport.Begin(currentShift);
             resolvingShiftEnd = true;
             if (boardManager != null) boardManager.ResolveSurgeries();
             resolvingShiftEnd = false;
 
-            // Finishing the final shift wins the run instead of opening the staff room. There is deliberately no last round
+            // Finishing the final shift wins the run instead of opening R&D. There is deliberately no last round
             // of decay: the goal is to get through the final shift, and a decay after it decided runs on whoever
             // happened to be on the board (BalanceSim: most smart-bot losses moved to that last tick).
             if (IsFinalShift && CurrentPhase != GamePhase.GameOver)
@@ -288,15 +317,53 @@ namespace ChiefComplaint.Core
                 return;
             }
 
-            SetPhase(GamePhase.StaffRoom);
-            if (DeckManager.Instance != null) DeckManager.Instance.DiscardHand();
-            if (staffRoomManager != null) staffRoomManager.OpenStaffRoom();
+            SetPhase(GamePhase.ResearchDevelopment);
+            if (DeckManager.Instance != null)
+            {
+                DeckManager.Instance.ClockOffStaff();
+                DeckManager.Instance.DiscardHand();
+            }
+
+            // Raised after the phase change, so the intake audit is already in the report. The report comes first:
+            // while its dialog is open R&D waits, and its Continue button calls ContinueToResearchDevelopment.
+            researchDevelopmentPending = true;
+            try
+            {
+                OnShiftReportReady?.Invoke(shiftReport);
+            }
+            finally
+            {
+                // Even if a listener throws, the player must never be left with no R&D and no report.
+                if (!ShiftReportDialog.IsOpen)
+                {
+                    // With nothing to report, let the On Shift cards finish clocking off before R&D covers the board.
+                    // ContinueToResearchDevelopment re-checks the phase, so a game over in the meantime cancels it.
+                    float clockOff = Application.isPlaying ? OnShiftRow.ClockOffSeconds : 0f;
+                    if (clockOff > 0f) Invoke(nameof(ContinueToResearchDevelopment), clockOff);
+                    else ContinueToResearchDevelopment();
+                }
+            }
+        }
+
+        private bool researchDevelopmentPending;
+
+        /// <summary>
+        /// Opens R&amp;D panel once the End Shift report has been read. Does nothing outside R&amp;D
+        /// phase, or when the panel is already open for this shift.
+        /// </summary>
+        public void ContinueToResearchDevelopment()
+        {
+            if (!researchDevelopmentPending || CurrentPhase != GamePhase.ResearchDevelopment) return;
+            researchDevelopmentPending = false;
+            if (researchDevelopmentManager != null) researchDevelopmentManager.OpenResearchDevelopment();
         }
 
         private void SetPhase(GamePhase phase)
         {
             if (CurrentPhase == phase) return;
             CurrentPhase = phase;
+            // An R&D still waiting behind the report is dropped once the phase moves on (game over, next shift).
+            if (phase != GamePhase.ResearchDevelopment) researchDevelopmentPending = false;
             OnPhaseChanged?.Invoke(phase);
         }
 

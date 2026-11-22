@@ -143,8 +143,8 @@ namespace ChiefComplaint.Sim.Tests
             while (g.Shift < 10)
             {
                 g.Apply(GameAction.EndShift);
-                Assert.Equal(Phase.StaffRoom, g.Phase);
-                g.Apply(GameAction.LeaveStaffRoom);
+                Assert.Equal(Phase.ResearchDevelopment, g.Phase);
+                g.Apply(GameAction.LeaveResearchDevelopment);
             }
 
             RunRecord record = recorder.Record;

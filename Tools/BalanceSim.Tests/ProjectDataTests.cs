@@ -136,12 +136,11 @@ namespace ChiefComplaint.Sim.Tests
         }
 
         [Fact]
-        public void Arthur_Martinez_is_a_triage_2_ambulance_with_handover()
+        public void Arthur_Martinez_is_a_triage_2_ambulance()
         {
             PatientDef p = Data.AmbulancePool.Single(x => x.Name == "Arthur Martinez");
             Assert.Equal(2, p.TriageLevel);
             Assert.Equal(2, p.ReputationReward);
-            Assert.True(p.ArrivesWithHandover);
             var death = p.Triggers.Single(t => t.Condition == TriggerCondition.OnDeath && t.Effect == TriggerEffect.LoseReputation);
             Assert.Equal(4, death.Value);
         }
@@ -186,13 +185,33 @@ namespace ChiefComplaint.Sim.Tests
         }
 
         [Fact]
-        public void Handover_only_on_Arthur_Martinez_and_every_Trauma_Flight()
+        [Trait("Category", "Handover")]
+        public void Handover_weights_match_the_CSharp_defaults()
         {
-            Assert.Equal(new[] { "Arthur Martinez" },
-                Data.AmbulancePool.Where(p => p.ArrivesWithHandover).Select(p => p.Name).OrderBy(n => n).ToArray());
-            Assert.False(Data.AmbulancePool.Single(p => p.Name == "Arthur Miller").ArrivesWithHandover, "Arthur Miller");
-            Assert.All(Data.TraumaFlightPool, p => Assert.True(p.ArrivesWithHandover, p.Name));
-            Assert.All(Data.WalkInPool, p => Assert.False(p.ArrivesWithHandover, p.Name));
+            // HandoverRulesSO defaults (and the tuned HandoverRules asset): Ambulance 7/20/73, Trauma Flight 65/20/15.
+            var defaults = new GameConfig();
+            Assert.Equal(new[] { 7, 20, 73 }, new[] { defaults.HandoverAmbulanceFullWeight, defaults.HandoverAmbulanceRushedWeight, defaults.HandoverAmbulanceNoneWeight });
+            Assert.Equal(new[] { 65, 20, 15 }, new[] { defaults.HandoverTraumaFlightFullWeight, defaults.HandoverTraumaFlightRushedWeight, defaults.HandoverTraumaFlightNoneWeight });
+
+            GameConfig c = Data.Config;
+            Assert.Equal(new[] { 7, 20, 73 }, new[] { c.HandoverAmbulanceFullWeight, c.HandoverAmbulanceRushedWeight, c.HandoverAmbulanceNoneWeight });
+            Assert.Equal(new[] { 65, 20, 15 }, new[] { c.HandoverTraumaFlightFullWeight, c.HandoverTraumaFlightRushedWeight, c.HandoverTraumaFlightNoneWeight });
+        }
+
+        [Fact]
+        [Trait("Category", "Handover")]
+        public void Missing_handover_rules_warning_only_when_the_scene_has_no_asset()
+        {
+            string root = ProjectLoader.FindProjectRoot(Directory.GetCurrentDirectory());
+            string scene = File.ReadAllText(Path.Combine(root, ProjectLoader.DefaultScene));
+            System.Text.RegularExpressions.Match m = System.Text.RegularExpressions.Regex.Match(scene, @"handoverRules: \{fileID: [1-9]\d*, guid: ([0-9a-f]{32})");
+            bool sceneHasAsset = m.Success && Directory.EnumerateFiles(Path.Combine(root, "Assets"), "*.meta", SearchOption.AllDirectories)
+                .Any(f => File.ReadLines(f).Take(3).Any(l => l.Trim() == "guid: " + m.Groups[1].Value));
+
+            bool warned = Data.Warnings.Contains("PatientDeckManager has no handoverRules asset; using code defaults.");
+            Assert.True(warned != sceneHasAsset,
+                sceneHasAsset ? "The scene assigns a HandoverRules asset, yet the loader warned it was missing."
+                              : "The scene has no HandoverRules asset, so the loader should warn it is using code defaults.");
         }
 
         [Fact]

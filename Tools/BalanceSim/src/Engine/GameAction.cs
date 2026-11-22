@@ -14,14 +14,18 @@ namespace ChiefComplaint.Sim.Engine
         /// <summary>Press End Shift.</summary>
         EndShift,
 
+        // Intake slip (after a Walk-In takes their first Ward bed)
+        StampAdmit,
+        StampRefer,
+
         // Team Assessment pick (after the first Doctor + Nurse pair of a shift)
         TeamAssess,
         SkipTeamAssess,
 
-        // staff room
+        // R&D
         Buy,
         Upgrade,
-        LeaveStaffRoom
+        LeaveResearchDevelopment
     }
 
     public sealed class GameAction
@@ -35,12 +39,12 @@ namespace ChiefComplaint.Sim.Engine
         /// <summary>Treat by paging the on-call team instead of playing a card.</summary>
         public bool Page;
         public int MarketSlot = -1;
-        /// <summary>AP (shift) or Funding (staff room) the action costs up front.</summary>
+        /// <summary>AP (shift) or Funding (R&amp;D) the action costs up front.</summary>
         public int Cost;
 
         public static readonly GameAction EndShift = new GameAction { Kind = ActionKind.EndShift };
         public static readonly GameAction SkipTeamAssess = new GameAction { Kind = ActionKind.SkipTeamAssess };
-        public static readonly GameAction LeaveStaffRoom = new GameAction { Kind = ActionKind.LeaveStaffRoom };
+        public static readonly GameAction LeaveResearchDevelopment = new GameAction { Kind = ActionKind.LeaveResearchDevelopment };
 
         public override string ToString() => Kind switch
         {
@@ -48,6 +52,8 @@ namespace ChiefComplaint.Sim.Engine
             ActionKind.PlayCard => $"Play {Card.Name}{(Option >= 0 ? (Option == 0 ? " [A]" : " [B]") : "")}{(Patient != null ? " on " + Patient : "")}",
             ActionKind.Treat => $"Treat {Patient} in {Department} with {(Page ? "page (" + Cost + " AP)" : Card.Name)}",
             ActionKind.TeamAssess => $"Team Assessment on {Patient}",
+            ActionKind.StampAdmit => $"Stamp ADMIT {Patient}",
+            ActionKind.StampRefer => $"Stamp REFER OUT {Patient}",
             ActionKind.Buy => $"Buy {Card.Name} for {Cost}",
             ActionKind.Upgrade => $"Upgrade {Card.Name} -> {Card.Upgrade?.Name} for {Cost}",
             _ => Kind.ToString()

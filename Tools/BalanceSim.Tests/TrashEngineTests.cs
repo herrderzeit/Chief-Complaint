@@ -58,7 +58,7 @@ namespace ChiefComplaint.Sim.Tests
             Assert.True(g.PlayCard(sharps, null));
 
             Assert.DoesNotContain(redTape, g.Hand);
-            Assert.DoesNotContain(redTape, g.DiscardPile);
+            Assert.DoesNotContain(redTape, g.OwnedCards);  // binned, not just out of the discard pile
             Assert.Contains(doctor, g.Hand);
             Assert.Contains(next, g.Hand);
             Assert.Empty(g.DrawPile);
@@ -110,7 +110,7 @@ namespace ChiefComplaint.Sim.Tests
 
             Assert.True(g.PlayCard(bin, null));
             Assert.DoesNotContain(doctor, g.Hand);
-            Assert.DoesNotContain(doctor, g.DiscardPile);
+            Assert.DoesNotContain(doctor, g.OwnedCards);   // binned, not On Shift or discarded
             Assert.Contains(assessment, g.Hand);
             Assert.Contains(care, g.Hand);
         }

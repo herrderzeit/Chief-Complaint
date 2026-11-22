@@ -5,7 +5,7 @@ using ChiefComplaint.Cards.Data;
 using ChiefComplaint.Cards.Interaction;
 using ChiefComplaint.Cards.Views;
 using ChiefComplaint.Core;
-using ChiefComplaint.StaffRoom;
+using ChiefComplaint.ResearchDevelopment;
 using ChiefComplaint.UI;
 using ChiefComplaint.Utils;
 
@@ -103,9 +103,7 @@ namespace ChiefComplaint.Cards.Data
         public int startingStability = 10;
         public int stabilityDecayPerTurn = 1;
 
-        [Header("Arrival")]
-        [Tooltip("Paramedic handover: the primary (highest-tier) symptom is already diagnosed when the patient arrives.")]
-        public bool arrivesWithHandover = false;
+        // The paramedic handover is no longer fixed per patient: it is rolled on arrival (HandoverRulesSO).
 
         [Header("Rewards")]
         public int reputationReward = 2;

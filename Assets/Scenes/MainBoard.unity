@@ -954,7 +954,7 @@ GameObject:
   - component: {fileID: 110998062}
   - component: {fileID: 110998061}
   m_Layer: 5
-  m_Name: StaffRoom_Panel
+  m_Name: ResearchDevelopment_Panel
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -1529,7 +1529,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GameManager
   boardManager: {fileID: 1196415561}
-  staffRoomManager: {fileID: 1415911623}
+  researchDevelopmentManager: {fileID: 1415911623}
   gameOverScreen: {fileID: 1163945929}
   baseAP: 3
   currentAP: 0
@@ -3731,6 +3731,7 @@ MonoBehaviour:
   traumaFlightCureThreshold: 8
   ambulanceShiftThreshold: 5
   traumaFlightShiftThreshold: 10
+  handoverRules: {fileID: 11400000, guid: 3a13994d024690d47aaab5810e7b2673, type: 2}
 --- !u!1 &603602263
 GameObject:
   m_ObjectHideFlags: 0
@@ -4181,7 +4182,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0}
   m_AnchorMax: {x: 0.5, y: 0}
-  m_AnchoredPosition: {x: 0, y: -60}
+  m_AnchoredPosition: {x: -210, y: -60}
   m_SizeDelta: {x: 200, y: 50}
   m_Pivot: {x: 0.5, y: 0}
 --- !u!114 &632684550
@@ -5325,6 +5326,7 @@ Transform:
   - {fileID: 1894563044}
   - {fileID: 590858466}
   - {fileID: 224269375}
+  - {fileID: 1997321489}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &835928647
@@ -5500,7 +5502,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0}
   m_AnchorMax: {x: 0.5, y: 0}
-  m_AnchoredPosition: {x: -210, y: -60}
+  m_AnchoredPosition: {x: 0, y: -60}
   m_SizeDelta: {x: 200, y: 50}
   m_Pivot: {x: 0.5, y: 0}
 --- !u!114 &848243481
@@ -8743,7 +8745,7 @@ GameObject:
   - component: {fileID: 1415911622}
   - component: {fileID: 1415911623}
   m_Layer: 0
-  m_Name: StaffRoomManager
+  m_Name: ResearchDevelopmentManager
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -8776,7 +8778,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b0e5f3875f0b94a4c9072fdbdb640b99, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DraftManager
-  staffRoomPanel: {fileID: 110998059}
+  researchDevelopmentPanel: {fileID: 110998059}
   marketCardPrefab: {fileID: 1568622686187278603, guid: 4971f5ce35562c64ebd66eb5f1713f14, type: 3}
   marketContainer: {fileID: 388075010}
   endShiftButton: {fileID: 1895769627}
@@ -9861,8 +9863,8 @@ RectTransform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 835928648}
-  - {fileID: 848243480}
   - {fileID: 632684549}
+  - {fileID: 848243480}
   - {fileID: 1571462082}
   m_Father: {fileID: 110998060}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
@@ -10391,8 +10393,8 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 1415911623}
-        m_TargetAssemblyTypeName: ChiefComplaint.StaffRoom.StaffRoomManager, GameScripts
-        m_MethodName: CloseStaffRoomAndStartShift
+        m_TargetAssemblyTypeName: ChiefComplaint.ResearchDevelopment.ResearchDevelopmentManager, GameScripts
+        m_MethodName: CloseResearchDevelopmentAndStartShift
         m_Mode: 1
         m_Arguments:
           m_ObjectArgument: {fileID: 0}
@@ -12066,7 +12068,7 @@ MonoBehaviour:
       m_Calls:
       - m_Target: {fileID: 173221098}
         m_TargetAssemblyTypeName: GameManager, Assembly-CSharp
-        m_MethodName: EnterStaffRoom
+        m_MethodName: EnterResearchDevelopment
         m_Mode: 1
         m_Arguments:
           m_ObjectArgument: {fileID: 0}
@@ -12833,6 +12835,51 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1975770963}
   m_CullTransparentMesh: 1
+--- !u!1 &1997321488
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1997321489}
+  - component: {fileID: 1997321490}
+  m_Layer: 0
+  m_Name: IntakeManager
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1997321489
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1997321488}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 822820592}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1997321490
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1997321488}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f81319bdc5453144abd9131c8ab2aa38, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: GameScripts::ChiefComplaint.Intake.IntakeManager
+  rules: {fileID: 11400000, guid: 8f758e2053c2bed4aa8c4f357512ca7b, type: 2}
 --- !u!1 &2023683337
 GameObject:
   m_ObjectHideFlags: 0
