@@ -1,5 +1,6 @@
 using UnityEngine;
 using ChiefComplaint.Utils;
+using Unity.Scripting.LifecycleManagement;
 
 namespace ChiefComplaint.UI
 {
@@ -7,7 +8,9 @@ namespace ChiefComplaint.UI
     /// Single entry point for short player-facing warning messages. Centralises the warning colour,
     /// the world-to-screen conversion and the null checks that were previously repeated at every call site.
     /// </summary>
-    public static class GameFeedback
+    // Restarts the popup stacking on entering play mode.
+    [AutoStaticsCleanup]
+    public static partial class GameFeedback
     {
         /// <summary>Colour used for all "you can't do that" style warnings.</summary>
         public static readonly Color WarningColour = new Color(1f, 0.4f, 0.4f);

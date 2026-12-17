@@ -2,6 +2,7 @@ using System;
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
+using Unity.Scripting.LifecycleManagement;
 
 namespace ChiefComplaint.UI
 {
@@ -9,7 +10,9 @@ namespace ChiefComplaint.UI
     /// Sequential UI dialog built at runtime to display tutorial text steps.
     /// Uses a dark overlay and a central box with a 'Next' button.
     /// </summary>
-    public class TutorialDialog : MonoBehaviour
+    // Clears the instance on entering play mode.
+    [AutoStaticsCleanup]
+    public partial class TutorialDialog : MonoBehaviour
     {
         private static TutorialDialog instance;
         private GameObject panel;

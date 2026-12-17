@@ -1,5 +1,6 @@
 using System;
 using ChiefComplaint.Cards.Views;
+using Unity.Scripting.LifecycleManagement;
 
 namespace ChiefComplaint.Cards.Interaction
 {
@@ -7,6 +8,8 @@ namespace ChiefComplaint.Cards.Interaction
     /// Lets another system (the intake check) react when a patient is first moved from Triage into a Ward bed.
     /// The patient is already in the bed when this fires; the listener decides whether they stay.
     /// </summary>
+    // Statics are reset by ResetStatics.
+    [NoAutoStaticsCleanup]
     public static class AdmissionGate
     {
         /// <summary>Raised after a patient takes their first Ward bed.</summary>

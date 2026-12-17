@@ -7,6 +7,7 @@ using TMPro;
 using ChiefComplaint.Cards.Data;
 using ChiefComplaint.Core;
 using ChiefComplaint.Utils;
+using Unity.Scripting.LifecycleManagement;
 
 namespace ChiefComplaint.UI
 {
@@ -16,6 +17,8 @@ namespace ChiefComplaint.UI
     /// with Continue to R&amp;D, which then opens R&amp;D panel (it waits behind the report). Builds itself at runtime and bootstraps on every
     /// scene load, so no scene edits are needed.
     /// </summary>
+    // Statics are reset by ResetStatics; the audit StringBuilder is cleared before each use.
+    [NoAutoStaticsCleanup]
     public class ShiftReportDialog : MonoBehaviour
     {
         // Above Main_Canvas (50, which holds R&D) and IntakeSlip (450), below PatientPicker (480),

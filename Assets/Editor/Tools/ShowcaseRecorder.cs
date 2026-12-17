@@ -19,6 +19,7 @@ using ChiefComplaint.ResearchDevelopment;
 using ChiefComplaint.UI;
 using ChiefComplaint.Utils;
 using Object = UnityEngine.Object;
+using Unity.Scripting.LifecycleManagement;
 
 namespace ChiefComplaint.Editor.Tools
 {
@@ -29,6 +30,8 @@ namespace ChiefComplaint.Editor.Tools
     /// Recordings/ in the project root (outside Assets, ignored by git).
     /// </summary>
     [InitializeOnLoad]
+    // The recording is set up in Edit mode and must survive entering play mode.
+    [NoAutoStaticsCleanup]
     public static class ShowcaseRecorder
     {
         private const string PendingKey = "CC_Showcase_Pending";

@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
+using Unity.Scripting.LifecycleManagement;
 
 namespace ChiefComplaint.Utils
 {
@@ -9,6 +10,8 @@ namespace ChiefComplaint.Utils
     /// Project Settings &gt; Input System Package). Gameplay code reads input only through here, never from
     /// <c>Mouse.current</c> or <c>Keyboard.current</c>, so rebinding happens in the asset, not in code.
     /// </summary>
+    // Statics are reset by ResetStatics.
+    [NoAutoStaticsCleanup]
     public static class GameInput
     {
         private static InputAction point, select, zoom, pause;

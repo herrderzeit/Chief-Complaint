@@ -1,4 +1,5 @@
 using UnityEngine;
+using Unity.Scripting.LifecycleManagement;
 
 namespace ChiefComplaint.Utils
 {
@@ -6,7 +7,9 @@ namespace ChiefComplaint.Utils
     /// Caches the main camera so gameplay code does not repeatedly resolve <c>Camera.main</c>.
     /// Re-resolves automatically if the cached camera is destroyed (e.g. on scene reload).
     /// </summary>
-    public static class CameraUtil
+    // Drops the cached camera on entering play mode.
+    [AutoStaticsCleanup]
+    public static partial class CameraUtil
     {
         private static Camera cached;
 

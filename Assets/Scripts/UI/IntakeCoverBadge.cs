@@ -4,6 +4,7 @@ using TMPro;
 using ChiefComplaint.Cards.Views;
 using ChiefComplaint.Core;
 using ChiefComplaint.Intake;
+using Unity.Scripting.LifecycleManagement;
 
 namespace ChiefComplaint.UI
 {
@@ -14,6 +15,8 @@ namespace ChiefComplaint.UI
     /// hidden when the patient leaves the board and refreshed each shift as cover runs out.
     /// Added alongside <see cref="IntakeSlip"/> by its bootstrap.
     /// </summary>
+    // The only static is a lazily rebuilt white sprite cache.
+    [NoAutoStaticsCleanup]
     public class IntakeCoverBadge : MonoBehaviour
     {
         private static readonly Vector3 BadgeLocalPosition = new Vector3(0.95f, 1.95f, -0.06f);

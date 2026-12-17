@@ -7,6 +7,7 @@ using TMPro;
 using ChiefComplaint.Cards.Views;
 using ChiefComplaint.Intake;
 using ChiefComplaint.Utils;
+using Unity.Scripting.LifecycleManagement;
 
 namespace ChiefComplaint.UI
 {
@@ -16,6 +17,8 @@ namespace ChiefComplaint.UI
     /// spotting it is the game. Builds itself at runtime and bootstraps on every scene load, so no scene edits
     /// are needed.
     /// </summary>
+    // Statics are reset by ResetStatics.
+    [NoAutoStaticsCleanup]
     public class IntakeSlip : MonoBehaviour
     {
         // Card world size (see .claude/rules/ui-asset-standards.md), used to keep the slip off the card.

@@ -8,6 +8,7 @@ using ChiefComplaint.Core;
 using ChiefComplaint.ResearchDevelopment;
 using ChiefComplaint.UI;
 using ChiefComplaint.Utils;
+using Unity.Scripting.LifecycleManagement;
 
 namespace ChiefComplaint.Cards.Interaction
 {
@@ -19,6 +20,8 @@ namespace ChiefComplaint.Cards.Interaction
     /// </summary>
     [RequireComponent(typeof(PatientCardView))]
     [UnityEngine.Scripting.APIUpdating.MovedFrom(true, null, null, null)]
+    // Statics are reset by ResetStatics.
+    [NoAutoStaticsCleanup]
     public class DraggablePatient : MonoBehaviour, IBoardPointerHandler
     {
         private bool isDragging = false;
