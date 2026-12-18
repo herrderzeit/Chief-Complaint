@@ -96,6 +96,61 @@ namespace ChiefComplaint.Sim.Bots
     }
 
     /// <summary>
+    /// The smart bot's shopping list, but upgrade-first: it saves Funding for upgrades instead of buying market
+    /// cards (except Reputation when low and Red Tape removal), so the deck stays small.
+    /// </summary>
+    public sealed class SaverPurchases : IPurchasePolicy
+    {
+        private readonly string extraCard;
+        private readonly int extraCopies;
+        private int extraBought;
+
+        public SaverPurchases() { }
+
+        /// <summary>Market-card experiment: the saver also buys up to <paramref name="copies"/> of one card with Funding left after upgrades.</summary>
+        public SaverPurchases(string extraCard, int copies, bool buyFirst = false)
+        {
+            this.extraCard = extraCard; extraCopies = copies; this.buyFirst = buyFirst;
+        }
+
+        // When set, the extra card is bought at its first chance, ahead of any upgrade: the card instead of an upgrade.
+        private readonly bool buyFirst;
+
+        public string Name => extraCard == null ? "saver" : "saver+" + extraCard;
+
+        public GameAction Choose(Game game, List<GameAction> legal, Random rng)
+        {
+            // While any owned card can still be upgraded, Funding is kept for upgrades: market cards are bought
+            // only for Reputation when it is low or to clear Red Tape, never to grow the deck.
+            if (buyFirst && extraCard != null && extraBought < extraCopies)
+            {
+                GameAction first = legal.FirstOrDefault(a => a.Kind == ActionKind.Buy && a.Card.Name == extraCard);
+                if (first != null) { extraBought++; return first; }
+            }
+            bool upgradesLeft = game.OwnedCards.Any(c => c.Upgrade != null);
+            GameAction best = null;
+            double bestScore = 0;
+            foreach (GameAction a in legal)
+            {
+                if (a.Kind == ActionKind.LeaveResearchDevelopment) continue;
+                if (a.Kind == ActionKind.Buy && upgradesLeft && !IsDeckRepair(game, a.Card)) continue;
+                double s = HeuristicPurchases.Priority(game, a);
+                if (s > bestScore) { bestScore = s; best = a; }
+            }
+            if (best == null && extraCard != null && extraBought < extraCopies)
+            {
+                best = legal.FirstOrDefault(a => a.Kind == ActionKind.Buy && a.Card.Name == extraCard);
+                if (best != null) extraBought++;
+            }
+            return best ?? GameAction.LeaveResearchDevelopment;
+        }
+
+        private static bool IsDeckRepair(Game g, CardDef c) =>
+            (g.Reputation < 10 && c.Effects.OfType<GainReputationEffect>().Any(r => r.Amount > 0)) ||
+            c.Effects.OfType<CleanseRedTapeEffect>().Any() || c.Effects.OfType<TrashEffect>().Any();
+    }
+
+    /// <summary>
     /// A sensible player's shopping list: AP engine and diagnosis tier first, treatment tier when the patient
     /// pool needs it, Reputation when low. Each item gets a priority; it buys the best affordable one until
     /// nothing is worth buying.
@@ -117,7 +172,7 @@ namespace ChiefComplaint.Sim.Bots
             return best ?? GameAction.LeaveResearchDevelopment;
         }
 
-        private static double Priority(Game g, GameAction a)
+        internal static double Priority(Game g, GameAction a)
         {
             CardDef c = a.Card;
             List<CardDef> owned = g.OwnedCards.ToList();

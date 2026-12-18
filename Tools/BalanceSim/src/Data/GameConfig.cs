@@ -108,6 +108,9 @@ namespace ChiefComplaint.Sim.Data
         // PatientCardView
         public int LowStabilityThreshold = 3;
         public int BarelyStableThreshold = 2;
+        /// <summary>Experiment: Funding a cure pays when its claim is rejected for cover. "none" (the game), "half" (half, rounded down) or "flat" (RejectedClaimFlatFunding).</summary>
+        public string RejectedClaimFunding = "none";
+        public int RejectedClaimFlatFunding = 1;
 
         public int FundingRewardFor(EscalationType phase) => phase switch
         {

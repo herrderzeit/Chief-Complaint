@@ -188,7 +188,9 @@ namespace ChiefComplaint.Sim.Bots
                 case CleanseRedTapeEffect _:
                 {
                     int redTape = g.OwnedCards.Count(c => c.Type == CardType.RedTape);
-                    return redTape == 0 ? double.NegativeInfinity : 150 + 60 * redTape;
+                    // With no Red Tape it does nothing, but it is harmless: a card that also draws is still worth playing.
+                    if (redTape == 0) return card.CardsToDraw > 0 ? 0 : double.NegativeInfinity;
+                    return 150 + 60 * redTape;
                 }
                 case DiagnoseEffect d:
                 {

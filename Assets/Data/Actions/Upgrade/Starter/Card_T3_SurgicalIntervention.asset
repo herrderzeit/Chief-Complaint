@@ -19,10 +19,11 @@ MonoBehaviour:
   flavorText: Scrub in and prep the OR. We are going in.
   isPlayable: 1
   successChance: 1
-  apCost: 2
+  apCost: 1
   reputationCost: 0
   cardsToDraw: 0
   powerTier: 3
+  marketPriceOverride: 0
   exhaustsOnUse: 0
   exhaustsAtShiftEnd: 0
   effects:

@@ -720,7 +720,16 @@ namespace ChiefComplaint.Sim.Engine
             int rep = Math.Max(0, Math.Min(p.Def.ReputationReward, Config.CureReputationCap) + modifier);
             int funding = Math.Max(0, Config.FundingRewardFor(p.Def.Phase) + modifier);
             // Expired or missing health cover: the claim is rejected (PatientCardView.DischargePatient).
-            if (!p.CoverPays(Shift)) { funding = 0; ClaimsRejected++; }
+            if (!p.CoverPays(Shift))
+            {
+                funding = Config.RejectedClaimFunding switch
+                {
+                    "half" => funding / 2,
+                    "flat" => Math.Min(funding, Config.RejectedClaimFlatFunding),
+                    _ => 0
+                };
+                ClaimsRejected++;
+            }
             AddReputation(rep, "cure");
             AddFunding(funding, "cure");
             observer?.OnPatientCured(this, p, rep, funding);

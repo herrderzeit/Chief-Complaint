@@ -62,7 +62,7 @@ namespace ChiefComplaint.Sim.Tests
             Assert.Contains(doctor, g.Hand);
             Assert.Contains(next, g.Hand);
             Assert.Empty(g.DrawPile);
-            Assert.DoesNotContain(sharps, g.OwnedCards); // exhausts on use
+            Assert.Contains(sharps, g.OnShiftPile);      // reusable since the market revamp: goes On Shift, not exhausted
             Assert.Equal(ap, g.AP);                      // costs 0 AP
         }
 
@@ -124,18 +124,19 @@ namespace ChiefComplaint.Sim.Tests
             string path = Path.Combine(Path.GetTempPath(), "cc-overrides-" + System.Guid.NewGuid().ToString("N") + ".json");
             File.WriteAllText(path, @"{ ""cards"": {
                 ""Sharps Bin"": { ""trashRedTapeOnly"": false, ""exhaustsAtShiftEnd"": false },
-                ""Agency Nurse"": { ""healAmount"": 2, ""addGainAp"": 1 },
+                ""Registered Nurse"": { ""healAmount"": 3, ""addGainAp"": 1 },
                 ""IV Saline"": { ""upgradeTokenAnyColour"": false } } }");
             try
             {
                 var log = CardOverrides.Apply(data, path);
                 CardDef sharps = data.AllCards.Values.First(c => c.Name == "Sharps Bin");
-                CardDef nurse = data.AllCards.Values.First(c => c.Name == "Agency Nurse");
+                // Registered Nurse: healAmount only edits top-level heals, and Agency Nurse's heal now sits inside a Choice.
+                CardDef nurse = data.AllCards.Values.First(c => c.Name == "Registered Nurse");
                 CardDef saline = data.AllCards.Values.First(c => c.Name == "IV Saline");
 
                 Assert.False(sharps.Effects.OfType<TrashEffect>().Single().RedTapeOnly);
                 Assert.False(sharps.ExhaustsAtShiftEnd);
-                Assert.Equal(2, nurse.Effects.OfType<HealEffect>().Single().Amount);
+                Assert.Equal(3, nurse.Effects.OfType<HealEffect>().Single().Amount);
                 Assert.Equal(1, nurse.Effects.OfType<GainApEffect>().Single().Amount);
                 Assert.False(saline.UpgradeTokenAnyColour);
                 Assert.Equal(5, log.Count);

@@ -15,15 +15,16 @@ MonoBehaviour:
   cardName: Double Shift
   cardType: 0
   tags: 
-  rulesText: Gain 3 AP. Draw 2 cards. Exhausts.
+  rulesText: Gain 2 AP. Draw 1 card.
   flavorText: Sixteen hours in. The coffee has started talking back.
   isPlayable: 1
   successChance: 1
   apCost: 0
   reputationCost: 0
-  cardsToDraw: 2
-  powerTier: 1
-  exhaustsOnUse: 1
+  cardsToDraw: 1
+  powerTier: 2
+  marketPriceOverride: 8
+  exhaustsOnUse: 0
   exhaustsAtShiftEnd: 0
   effects:
   - {fileID: 8845572536304339166}
@@ -45,4 +46,4 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a41db4da226e5c646a06511d8a1409ea, type: 3}
   m_Name: GainAPEffect
   m_EditorClassIdentifier: GameScripts::ChiefComplaint.Cards.Effects.GainAPEffectSO
-  apGenerated: 3
+  apGenerated: 2

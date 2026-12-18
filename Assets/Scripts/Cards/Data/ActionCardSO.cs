@@ -79,6 +79,9 @@ namespace ChiefComplaint.Cards.Data
     [Tooltip("1 = Basic, 2 = Specialised, 3 = Game-changing")]
     public int powerTier = 1;
 
+    [Tooltip("Fixed R&D market price in Funding. 0 = use the price formula (see FormulaMarketPrice). Red Tape is always free.")]
+    [Min(0)] public int marketPriceOverride = 0;
+
     [Space(10)]
     [Tooltip("If true, this card is removed from the run entirely when played (doesn't go to discard pile).")]
     public bool exhaustsOnUse;
@@ -141,7 +144,15 @@ namespace ChiefComplaint.Cards.Data
         return string.Join("\n", lines);
     }
 
+    /// <summary>The R&amp;D market price: <see cref="marketPriceOverride"/> when set, otherwise <see cref="FormulaMarketPrice"/>.</summary>
     public int CalculateMarketPrice()
+    {
+        if (cardType == ActionCardType.RedTape) return 0;
+        return marketPriceOverride > 0 ? marketPriceOverride : FormulaMarketPrice();
+    }
+
+    /// <summary>The price formula alone, from type, tier, AP cost, draws and drawbacks. A starting point for <see cref="marketPriceOverride"/>.</summary>
+    public int FormulaMarketPrice()
     {
         int cost = cardType switch
         {

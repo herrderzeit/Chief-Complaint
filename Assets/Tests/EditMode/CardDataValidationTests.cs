@@ -298,7 +298,6 @@ namespace ChiefComplaint.Tests
         // card, heal amount, heal and pause are Ward-wide
         [TestCase("Upgrade/Starter/Card_T2_RegisteredNurse", 2, false)]
         [TestCase("Upgrade/Starter/Card_T3_ChiefNurse", 1, true)]
-        [TestCase("Market/Card_AgencyNurse", 1, false)]
         public void NurseCards_HealAndPause_NoChoice(string path, int heal, bool wardWide)
         {
             var card = LoadCard(path);
@@ -321,12 +320,25 @@ namespace ChiefComplaint.Tests
         [Test]
         public void AgencyNurse_DecidedStats()
         {
+            // Market revamp (2026-12-19): free, Tier 2, draws 1, reusable, fixed price 6 (formula 12).
             var card = LoadCard("Market/Card_AgencyNurse");
-            Assert.AreEqual(1, card.apCost, "Agency Nurse costs 1 AP.");
-            Assert.AreEqual(1, card.powerTier);
-            Assert.IsFalse(card.exhaustsOnUse, "Agency Nurse no longer exhausts.");
+            Assert.AreEqual(0, card.apCost, "Agency Nurse is free to play.");
+            Assert.AreEqual(2, card.powerTier);
+            Assert.AreEqual(1, card.cardsToDraw, "Agency Nurse draws 1 card.");
+            Assert.IsFalse(card.exhaustsOnUse, "Agency Nurse does not exhaust.");
             StringAssert.DoesNotContain("Exhaust", card.rulesText, "Agency Nurse rules text should not mention exhausting.");
-            Assert.AreEqual(5, card.CalculateMarketPrice(), "Agency Nurse price.");
+            Assert.AreEqual(6, card.CalculateMarketPrice(), "Agency Nurse price.");
+        }
+
+        [Test]
+        public void AgencyNurse_ChoosesRestoreTwoOrPause()
+        {
+            var card = LoadCard("Market/Card_AgencyNurse");
+            Assert.AreEqual(1, card.effects.Count, "Agency Nurse: a single Choice effect.");
+            var choice = card.effects[0] as ChiefComplaint.Cards.Effects.ChoiceEffectSO;
+            Assert.IsNotNull(choice, "Agency Nurse: the effect should be a ChoiceEffect.");
+            Assert.AreEqual(2, HealOf(choice.optionA), "Agency Nurse option A should restore 2 Stability.");
+            Assert.IsInstanceOf<ChiefComplaint.Cards.Effects.PauseStabilityEffectSO>(choice.optionB, "Agency Nurse option B should pause decay.");
         }
 
         [Test]
@@ -334,15 +346,15 @@ namespace ChiefComplaint.Tests
         {
             var card = LoadCard("Market/Card_DoubleShift");
             Assert.AreEqual(0, card.apCost);
-            Assert.AreEqual(1, card.powerTier);
+            Assert.AreEqual(2, card.powerTier);
             Assert.AreEqual(ActionCardType.Staff, card.cardType);
             Assert.AreEqual(0, card.reputationCost, "Double Shift no longer costs Reputation.");
-            Assert.AreEqual(2, card.cardsToDraw, "Double Shift draws 2 cards.");
-            Assert.IsTrue(card.exhaustsOnUse, "Double Shift exhausts on use.");
+            Assert.AreEqual(1, card.cardsToDraw, "Double Shift draws 1 card.");
+            Assert.IsFalse(card.exhaustsOnUse, "Double Shift no longer exhausts.");
             Assert.AreEqual(1, card.effects.Count);
-            Assert.AreEqual(3, ((ChiefComplaint.Cards.Effects.GainAPEffectSO)card.effects[0]).apGenerated, "Double Shift gains 3 AP.");
-            Assert.AreEqual("Gain 3 AP. Draw 2 cards. Exhausts.", card.rulesText);
-            Assert.AreEqual(9, card.CalculateMarketPrice(), "Double Shift price.");
+            Assert.AreEqual(2, ((ChiefComplaint.Cards.Effects.GainAPEffectSO)card.effects[0]).apGenerated, "Double Shift gains 2 AP.");
+            Assert.AreEqual("Gain 2 AP. Draw 1 card.", card.rulesText);
+            Assert.AreEqual(8, card.CalculateMarketPrice(), "Double Shift price.");
         }
 
         [Test]
@@ -350,26 +362,87 @@ namespace ChiefComplaint.Tests
         {
             var card = LoadCard("Market/Card_SharpsBin");
             Assert.AreEqual(ActionCardType.Supply, card.cardType);
-            Assert.AreEqual(1, card.powerTier);
+            Assert.AreEqual(2, card.powerTier);
             Assert.AreEqual(0, card.apCost, "Sharps Bin is free to play.");
             Assert.AreEqual(1, card.cardsToDraw, "Sharps Bin draws 1 card.");
-            Assert.IsTrue(card.exhaustsOnUse, "Sharps Bin exhausts on use.");
-            Assert.IsTrue(card.exhaustsAtShiftEnd, "Sharps Bin leaves at the end of the shift if unused.");
+            Assert.IsFalse(card.exhaustsOnUse, "Sharps Bin no longer exhausts.");
+            Assert.IsFalse(card.exhaustsAtShiftEnd, "Sharps Bin no longer leaves at the end of the shift.");
             var trash = card.effects.OfType<ChiefComplaint.Cards.Effects.TrashCardEffectSO>().ToArray();
             Assert.AreEqual(1, trash.Length, "Sharps Bin has one Trash effect.");
             Assert.IsTrue(trash[0].redTapeOnly, "Sharps Bin may only dispose of Red Tape.");
             StringAssert.Contains("Red Tape", card.rulesText, "Sharps Bin rules text should mention Red Tape.");
             StringAssert.Contains("Draw 1", card.rulesText, "Sharps Bin rules text should mention drawing 1 card.");
-            Assert.AreEqual(5, card.CalculateMarketPrice(), "Sharps Bin price.");
+            Assert.AreEqual(3, card.CalculateMarketPrice(), "Sharps Bin price.");
         }
 
         [Test]
         public void WardRound_DecidedStats()
         {
             var card = LoadCard("Market/Card_WardRound");
-            Assert.AreEqual(0, card.apCost, "Ward Round is free to play.");
-            Assert.AreEqual(1, card.powerTier);
-            Assert.AreEqual(6, card.CalculateMarketPrice(), "Ward Round price.");
+            Assert.AreEqual(1, card.apCost, "Ward Round costs 1 AP.");
+            Assert.AreEqual(2, card.powerTier);
+            Assert.AreEqual(7, card.CalculateMarketPrice(), "Ward Round price.");
+            Assert.AreEqual(1, card.effects.Count, "Ward Round: one Ward-wide effect.");
+            var wardWide = card.effects[0] as ChiefComplaint.Cards.Effects.WardWideEffectSO;
+            Assert.IsNotNull(wardWide, "Ward Round's effect should be Ward-wide.");
+            var diagnose = wardWide.patientEffect as ChiefComplaint.Cards.Effects.DiagnoseEffectSO;
+            Assert.IsNotNull(diagnose, "Ward Round diagnoses.");
+            Assert.AreEqual(SymptomTier.Tier2, diagnose.diagnosesSymptomTier, "Ward Round diagnoses up to Tier 2.");
+        }
+
+        [Test]
+        public void StatLabs_DiagnosesUpToTierThreeForFree()
+        {
+            var card = LoadCard("Market/Card_StatLabs");
+            Assert.AreEqual(0, card.apCost, "Stat Labs is free to play.");
+            Assert.AreEqual(1f, card.successChance, "Stat Labs never fails.");
+            Assert.AreEqual(SymptomTier.Tier3, card.effects.OfType<ChiefComplaint.Cards.Effects.DiagnoseEffectSO>().Single().diagnosesSymptomTier);
+        }
+
+        [Test]
+        public void BloodBank_RestoresTwoToEveryWardPatient()
+        {
+            var card = LoadCard("Market/Card_BloodBank");
+            Assert.AreEqual(0, card.apCost, "Blood Bank is free to play.");
+            Assert.AreEqual(1, card.effects.Count, "Blood Bank: one Ward-wide heal.");
+            var wardWide = card.effects[0] as ChiefComplaint.Cards.Effects.WardWideEffectSO;
+            Assert.IsNotNull(wardWide, "Blood Bank's effect should be Ward-wide.");
+            Assert.AreEqual(2, HealOf(wardWide.patientEffect), "Blood Bank restores 2 Stability.");
+        }
+
+        // card, Reputation or AP gained, power tier
+        [TestCase("Market/Card_GratefulPatient", 2, 2)]
+        [TestCase("Upgrade/Market/Card_Philanthropist", 3, 3)]
+        public void GratefulPatientLine_FreeEitherOrAndDrawOne(string path, int amount, int tier)
+        {
+            var card = LoadCard(path);
+            Assert.AreEqual(0, card.apCost, $"{card.cardName} is free to play.");
+            Assert.AreEqual(1, card.cardsToDraw, $"{card.cardName} draws 1 card.");
+            Assert.AreEqual(tier, card.powerTier, $"{card.cardName}: power tier.");
+            Assert.IsFalse(card.exhaustsOnUse, $"{card.cardName} does not exhaust.");
+            var eitherOr = card.effects.OfType<ChiefComplaint.Cards.Effects.EitherOrEffectSO>().Single();
+            Assert.AreEqual(amount, eitherOr.reputationGenerated, $"{card.cardName}: Reputation option.");
+            Assert.AreEqual(amount, eitherOr.altApGenerated, $"{card.cardName}: AP option.");
+        }
+
+        // Decision (2026-12-19): every revamped market card is Tier 2 and none of them is one-use.
+        [TestCase("Market/Card_AgencyNurse")]
+        [TestCase("Market/Card_WardRound")]
+        [TestCase("Market/Card_StatLabs")]
+        [TestCase("Market/Card_ShiftHandover")]
+        [TestCase("Market/Card_DoubleShift")]
+        [TestCase("Market/Card_GratefulPatient")]
+        [TestCase("Market/Card_BloodBank")]
+        [TestCase("Market/Card_ComplianceAudit")]
+        [TestCase("Market/Card_SharpsBin")]
+        public void RevampedMarketCards_AreTierTwoAndReusable(string path)
+        {
+            var card = LoadCard(path);
+            Assert.AreEqual(2, card.powerTier, $"{card.cardName}: power tier.");
+            Assert.IsFalse(card.exhaustsOnUse, $"{card.cardName}: exhaustsOnUse.");
+            Assert.IsFalse(card.exhaustsAtShiftEnd, $"{card.cardName}: exhaustsAtShiftEnd.");
+            Assert.AreEqual(0, card.reputationCost, $"{card.cardName}: Reputation cost.");
+            Assert.AreEqual(1f, card.successChance, $"{card.cardName}: success chance.");
         }
 
         // card, upgrade token cost
@@ -386,9 +459,10 @@ namespace ChiefComplaint.Tests
         public void ComplianceAudit_DecidedStats()
         {
             var card = LoadCard("Market/Card_ComplianceAudit");
-            Assert.AreEqual(1, card.powerTier);
-            Assert.AreEqual(1, card.apCost);
-            Assert.IsTrue(card.exhaustsOnUse, "Compliance Audit exhausts on use.");
+            Assert.AreEqual(2, card.powerTier);
+            Assert.AreEqual(0, card.apCost, "Compliance Audit is free to play.");
+            Assert.AreEqual(1, card.cardsToDraw, "Compliance Audit draws 1 card.");
+            Assert.IsFalse(card.exhaustsOnUse, "Compliance Audit no longer exhausts.");
             var cleanse = card.effects.OfType<ChiefComplaint.Cards.Effects.CleanseRedTapeEffectSO>().Single();
             Assert.AreEqual(1, cleanse.repBonusPerRedTapeCleansed, "Compliance Audit cleanse bonus.");
         }
@@ -413,33 +487,36 @@ namespace ChiefComplaint.Tests
             Assert.IsTrue(card.exhaustsOnUse, "Damage Control Surgery exhausts.");
         }
 
-        // Supply Room and upgrade-only prices after the exhaust / Reputation cost / failure-chance discounts.
-        [TestCase("Market/Card_AgencyNurse", 5)]
-        [TestCase("Market/Card_DoubleShift", 9)]
-        [TestCase("Market/Card_SharpsBin", 5)]
-        [TestCase("Market/Card_ComplianceAudit", 2)]
-        [TestCase("Market/Card_BloodBank", 4)]
-        [TestCase("Market/Card_GratefulPatient", 6)]
-        [TestCase("Market/Card_TraumaTeam", 10)]
-        [TestCase("Market/Card_DamageControlSurgery", 10)]
-        [TestCase("Market/Card_StatLabs", 7)]
-        [TestCase("Market/Card_ShiftHandover", 10)]
-        [TestCase("Market/Card_WardRound", 6)]
-        [TestCase("Market/Card_CrashCart", 11)]
-        [TestCase("Upgrade/Market/Card_Philanthropist", 11)]
-        public void DecidedPrices(string path, int price)
+        // Market revamp (2026-12-19): the Supply Room cards have fixed prices (marketPriceOverride);
+        // Philanthropist (upgrade-only) still uses the formula. card, price, override (0 = formula)
+        [TestCase("Market/Card_AgencyNurse", 6, 6)]
+        [TestCase("Market/Card_DoubleShift", 8, 8)]
+        [TestCase("Market/Card_SharpsBin", 3, 3)]
+        [TestCase("Market/Card_ComplianceAudit", 3, 3)]
+        [TestCase("Market/Card_BloodBank", 7, 7)]
+        [TestCase("Market/Card_GratefulPatient", 7, 7)]
+        [TestCase("Market/Card_TraumaTeam", 8, 8)]
+        [TestCase("Market/Card_DamageControlSurgery", 8, 8)]
+        [TestCase("Market/Card_StatLabs", 7, 7)]
+        [TestCase("Market/Card_ShiftHandover", 6, 6)]
+        [TestCase("Market/Card_WardRound", 7, 7)]
+        [TestCase("Market/Card_CrashCart", 8, 8)]
+        [TestCase("Upgrade/Market/Card_Philanthropist", 17, 0)]
+        public void DecidedPrices(string path, int price, int priceOverride)
         {
             var card = LoadCard(path);
             Assert.AreEqual(price, card.CalculateMarketPrice(), $"{card.cardName}: price.");
+            Assert.AreEqual(priceOverride, card.marketPriceOverride, $"{card.cardName}: marketPriceOverride.");
         }
 
         [Test]
-        public void GratefulPatient_UpgradesToPhilanthropistForSeven()
+        public void GratefulPatient_UpgradesToPhilanthropistForTen()
         {
+            // round(0.6 x Philanthropist's formula price 17) = 10.
             var card = LoadCard("Market/Card_GratefulPatient");
             Assert.IsNotNull(card.upgradesTo);
             Assert.AreEqual("Philanthropist", card.upgradesTo.cardName);
-            Assert.AreEqual(7, card.upgradeCost);
+            Assert.AreEqual(10, card.upgradeCost);
         }
 
         [Test]
@@ -467,7 +544,7 @@ namespace ChiefComplaint.Tests
         }
 
         [TestCase("Upgrade/Starter/Card_T2_SpecialisedCare", 1, 7)]
-        [TestCase("Upgrade/Starter/Card_T3_SurgicalIntervention", 2, 11)]
+        [TestCase("Upgrade/Starter/Card_T3_SurgicalIntervention", 1, 12)]
         public void TreatmentUpgrades_DecidedApAndPrice(string path, int apCost, int price)
         {
             var card = LoadCard(path);

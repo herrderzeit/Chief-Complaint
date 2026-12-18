@@ -1,0 +1,16 @@
+{
+  "cards": {
+    "Agency Nurse":            {"apCost": 0, "cardsToDraw": 1, "tags": ["Nurse"], "effects": ["choice:heal:2|pause"], "price": 6, "powerTier": 2},
+    "Ward Round":              {"apCost": 1, "effects": ["ward:diagnose:2"], "price": 7, "powerTier": 2},
+    "Stat Labs":               {"apCost": 0, "successChance": 1.0, "effects": ["diagnose:3"], "price": 7, "powerTier": 2},
+    "Shift Handover":          {"apCost": 0, "cardsToDraw": 2, "price": 6, "powerTier": 2},
+    "Double Shift":            {"apCost": 0, "cardsToDraw": 1, "exhaustsOnUse": false, "effects": ["ap:2"], "price": 8, "powerTier": 2},
+    "Grateful Patient":        {"apCost": 0, "cardsToDraw": 1, "effects": ["either:2,2"], "price": 7, "powerTier": 2, "exhaustsOnUse": false},
+    "Blood Bank":              {"apCost": 0, "exhaustsOnUse": false, "effects": ["ward:heal:2"], "price": 7, "powerTier": 2},
+    "Compliance Audit":        {"apCost": 0, "cardsToDraw": 1, "effects": ["cleanse:1"], "price": 3, "powerTier": 2, "exhaustsOnUse": false},
+    "Sharps Bin":              {"apCost": 0, "cardsToDraw": 1, "exhaustsOnUse": false, "effects": ["trashRedTape"], "price": 3, "powerTier": 2},
+    "Crash Cart":              {"price": 8},
+    "Trauma Team":             {"price": 8},
+    "Damage Control Surgery":  {"price": 8}
+  }
+}

@@ -251,7 +251,6 @@ namespace ChiefComplaint.Sim.Tests
         [Theory]
         [InlineData("Registered Nurse", 2, false)]
         [InlineData("Chief Nurse", 1, true)]
-        [InlineData("Agency Nurse", 1, false)]
         public void Nurse_cards_heal_and_pause_without_a_choice(string name, int heal, bool wardWide)
         {
             CardDef card = Card(name);
@@ -262,17 +261,28 @@ namespace ChiefComplaint.Sim.Tests
             Assert.Equal(heal, inner.OfType<HealEffect>().Single().Amount);
         }
 
+        [Fact]
+        public void Agency_Nurse_chooses_restore_2_or_pause()
+        {
+            CardDef card = Card("Agency Nurse");
+            ChoiceEffect choice = Assert.IsType<ChoiceEffect>(Assert.Single(card.Effects));
+            Assert.Equal(2, Assert.IsType<HealEffect>(choice.OptionA).Amount);
+            Assert.IsType<PauseEffect>(choice.OptionB);
+            Assert.Equal(1, card.CardsToDraw);
+        }
+
         [Theory]
         // name, AP, tier (-1 = not pinned), reputation cost, exhausts, price (-1 = not pinned)
-        [InlineData("Agency Nurse", 1, 1, 0, false, 5)]
-        [InlineData("Double Shift", 0, 1, 0, true, 9)]
-        [InlineData("Sharps Bin", 0, 1, 0, true, 5)]
-        [InlineData("Ward Round", 0, 1, 0, false, 6)]
-        [InlineData("Compliance Audit", 1, 1, 0, true, 2)]
-        [InlineData("Shift Handover", 0, 1, 0, false, 10)]
-        [InlineData("Damage Control Surgery", 1, 3, 0, true, 10)]
+        // Market revamp (2026-12-19): the market cards are Tier 2, reusable and fixed-price; Surgical Intervention is 1 AP.
+        [InlineData("Agency Nurse", 0, 2, 0, false, 6)]
+        [InlineData("Double Shift", 0, 2, 0, false, 8)]
+        [InlineData("Sharps Bin", 0, 2, 0, false, 3)]
+        [InlineData("Ward Round", 1, 2, 0, false, 7)]
+        [InlineData("Compliance Audit", 0, 2, 0, false, 3)]
+        [InlineData("Shift Handover", 0, 2, 0, false, 6)]
+        [InlineData("Damage Control Surgery", 1, 3, 0, true, 8)]
         [InlineData("Specialised Care", 1, -1, 0, false, 7)]
-        [InlineData("Surgical Intervention", 2, -1, 0, false, 11)]
+        [InlineData("Surgical Intervention", 1, -1, 0, false, 12)]
         public void Decided_card_stats(string name, int ap, int tier, int repCost, bool exhausts, int price)
         {
             CardDef card = Card(name);
@@ -283,32 +293,60 @@ namespace ChiefComplaint.Sim.Tests
             if (price >= 0) Assert.Equal(price, card.MarketPrice);
         }
 
-        [Theory]
-        // Supply Room and upgrade-only prices after the exhaust / Reputation cost / failure-chance discounts.
-        [InlineData("Agency Nurse", 5)]
-        [InlineData("Double Shift", 9)]
-        [InlineData("Sharps Bin", 5)]
-        [InlineData("Compliance Audit", 2)]
-        [InlineData("Blood Bank", 4)]
-        [InlineData("Grateful Patient", 6)]
-        [InlineData("Trauma Team", 10)]
-        [InlineData("Damage Control Surgery", 10)]
-        [InlineData("Stat Labs", 7)]
-        [InlineData("Shift Handover", 10)]
-        [InlineData("Ward Round", 6)]
-        [InlineData("Crash Cart", 11)]
-        [InlineData("Philanthropist", 11)]
-        public void Decided_prices(string name, int price)
+        /// <summary>The fixed market prices decided in the market revamp (ActionCardSO.marketPriceOverride).</summary>
+        private static readonly Dictionary<string, int> MarketPrices = new Dictionary<string, int>
         {
-            Assert.Equal(price, Card(name).MarketPrice);
+            ["Agency Nurse"] = 6, ["Ward Round"] = 7, ["Stat Labs"] = 7, ["Shift Handover"] = 6,
+            ["Double Shift"] = 8, ["Grateful Patient"] = 7, ["Blood Bank"] = 7, ["Compliance Audit"] = 3,
+            ["Sharps Bin"] = 3, ["Crash Cart"] = 8, ["Trauma Team"] = 8, ["Damage Control Surgery"] = 8,
+        };
+
+        [Fact]
+        public void Market_pool_is_the_twelve_cards_at_their_fixed_prices()
+        {
+            // The pool must hold exactly these 12 cards, so a missing or extra card fails as well as a wrong price.
+            Assert.Equal(MarketPrices.Keys.OrderBy(n => n), Data.MarketPool.Select(c => c.Name).Distinct().OrderBy(n => n));
+            foreach (CardDef c in Data.MarketPool)
+            {
+                Assert.True(c.MarketPrice == MarketPrices[c.Name], $"{c.Name}: market price {c.MarketPrice}, expected {MarketPrices[c.Name]}");
+                Assert.True(c.PriceOverride == MarketPrices[c.Name], $"{c.Name}: PriceOverride {c.PriceOverride}, expected {MarketPrices[c.Name]} read from marketPriceOverride");
+            }
+        }
+
+        [Theory]
+        // Upgrade-only cards have no override, so the formula prices them: Philanthropist 4 + 9 + 2 + 2, Surgical Intervention 3 + 9.
+        [InlineData("Philanthropist", 17)]
+        [InlineData("Surgical Intervention", 12)]
+        public void Upgrade_only_cards_use_the_formula(string name, int price)
+        {
+            CardDef card = Card(name);
+            Assert.Null(card.PriceOverride);
+            Assert.Equal(price, card.MarketPrice);
+        }
+
+        [Theory]
+        // name, Reputation or AP, tier
+        [InlineData("Grateful Patient", 2, 2)]
+        [InlineData("Philanthropist", 3, 3)]
+        public void Grateful_Patient_line_is_a_free_either_or_that_draws_one(string name, int amount, int tier)
+        {
+            CardDef card = Card(name);
+            Assert.Equal(0, card.ApCost);
+            Assert.Equal(1, card.CardsToDraw);
+            Assert.Equal(tier, card.PowerTier);
+            Assert.False(card.ExhaustsOnUse);
+            EitherOrEffect eitherOr = card.Effects.OfType<EitherOrEffect>().Single();
+            Assert.Equal(amount, eitherOr.Reputation);
+            Assert.Equal(amount, eitherOr.Ap);
         }
 
         [Fact]
-        public void Grateful_Patient_upgrades_to_Philanthropist_for_7()
+        public void Grateful_Patient_upgrades_to_Philanthropist_for_10()
         {
+            // round(0.6 x Philanthropist's price 17) = 10.
             CardDef grateful = Card("Grateful Patient");
             Assert.Equal("Philanthropist", grateful.Upgrade?.Name);
-            Assert.Equal(7, grateful.UpgradeCost);
+            Assert.Equal(10, grateful.UpgradeCost);
         }
 
         [Fact]
@@ -342,17 +380,20 @@ namespace ChiefComplaint.Sim.Tests
         [Fact]
         public void Double_Shift_Compliance_Audit_and_Sharps_Bin_effects()
         {
-            Assert.Equal(3, Card("Double Shift").Effects.OfType<GainApEffect>().Single().Amount);
-            Assert.Equal(2, Card("Double Shift").CardsToDraw);
+            Assert.Equal(2, Card("Double Shift").Effects.OfType<GainApEffect>().Single().Amount);
+            Assert.Equal(1, Card("Double Shift").CardsToDraw);
             Assert.Equal(0, Card("Double Shift").ReputationCost);
-            Assert.True(Card("Double Shift").ExhaustsOnUse);
+            Assert.False(Card("Double Shift").ExhaustsOnUse);
             Assert.Equal(CardType.Staff, Card("Double Shift").Type);
             Assert.Equal(1, Card("Compliance Audit").Effects.OfType<CleanseRedTapeEffect>().Single().RepPerCard);
+            Assert.Equal(1, Card("Compliance Audit").CardsToDraw);
+            Assert.False(Card("Compliance Audit").ExhaustsOnUse);
             Assert.Equal(CardType.Supply, Card("Sharps Bin").Type);
             Assert.True(Assert.Single(Card("Sharps Bin").Effects.OfType<TrashEffect>()).RedTapeOnly,
                 "Sharps Bin may only dispose of Red Tape.");
             Assert.Equal(1, Card("Sharps Bin").CardsToDraw);
-            Assert.True(Card("Sharps Bin").ExhaustsAtShiftEnd);
+            Assert.False(Card("Sharps Bin").ExhaustsAtShiftEnd);
+            Assert.False(Card("Sharps Bin").ExhaustsOnUse);
         }
 
         [Fact]

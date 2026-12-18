@@ -147,6 +147,8 @@ namespace ChiefComplaint.Sim.Data
         public int UpgradeTokenCost;              // ActionCardSO.upgradeTokenCost (0 = no tokens)
         public bool UpgradeTokenAnyColour;        // ActionCardSO.upgradeTokenAnyColour
         public SymptomCategory UpgradeTokenColour = SymptomCategory.Trauma;
+        /// <summary>Mirrors <c>ActionCardSO.marketPriceOverride</c> (null = use the formula); <c>--cards</c> "price" sets it too.</summary>
+        public int? PriceOverride;
 
         public bool HasTag(CardTag tag) => Tags.Contains(tag);
 
@@ -155,6 +157,8 @@ namespace ChiefComplaint.Sim.Data
         {
             get
             {
+                if (Type == CardType.RedTape) return 0;
+                if (PriceOverride.HasValue) return PriceOverride.Value;
                 int cost = Type switch
                 {
                     CardType.Staff => 4,

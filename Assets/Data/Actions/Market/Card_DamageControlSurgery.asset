@@ -35,6 +35,7 @@ MonoBehaviour:
   reputationCost: 0
   cardsToDraw: 0
   powerTier: 3
+  marketPriceOverride: 8
   exhaustsOnUse: 1
   exhaustsAtShiftEnd: 0
   effects:

@@ -28,17 +28,16 @@ MonoBehaviour:
   cardName: Compliance Audit
   cardType: 5
   tags: 05000000i
-  rulesText: 'Exhaust all Red Tape cards in hand/discard (+1 Rep per card).
-
-    Card exhausts on use.'
-  flavorText: It's amazing how quickly missing paperwork materializes when the state auditors show up in the lobby.
+  rulesText: Exhaust all Red Tape cards in your hand and discard pile (+1 Reputation per card). Draw 1 card.
+  flavorText: It's amazing how quickly missing paperwork materialises when the state auditors show up in the lobby.
   isPlayable: 1
   successChance: 1
-  apCost: 1
+  apCost: 0
   reputationCost: 0
-  cardsToDraw: 0
-  powerTier: 1
-  exhaustsOnUse: 1
+  cardsToDraw: 1
+  powerTier: 2
+  marketPriceOverride: 3
+  exhaustsOnUse: 0
   exhaustsAtShiftEnd: 0
   effects:
   - {fileID: -6225806383752869896}

@@ -25,7 +25,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 796baca7075bc8944a9f932635245f0e, type: 3}
   m_Name: Diagnose
   m_EditorClassIdentifier: GameScripts::ChiefComplaint.Cards.Effects.DiagnoseEffectSO
-  diagnosesSymptomTier: 1
+  diagnosesSymptomTier: 2
 --- !u!114 &11400000
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -41,14 +41,15 @@ MonoBehaviour:
   cardName: Ward Round
   cardType: 1
   tags: 
-  rulesText: Diagnose the next Tier 1 symptom of every patient in a Ward bed.
+  rulesText: Diagnose the next symptom (up to Tier 2) of every patient in a Ward bed.
   flavorText: Twelve beds, one coffee, and a consultant walking at speed.
   isPlayable: 1
   successChance: 1
-  apCost: 0
+  apCost: 1
   reputationCost: 0
   cardsToDraw: 0
-  powerTier: 1
+  powerTier: 2
+  marketPriceOverride: 7
   exhaustsOnUse: 0
   exhaustsAtShiftEnd: 0
   effects:

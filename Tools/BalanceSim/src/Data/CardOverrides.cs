@@ -127,13 +127,88 @@ namespace ChiefComplaint.Sim.Data
                 case "exhaustsAtShiftEnd": card.ExhaustsAtShiftEnd = value.GetBoolean(); break;
                 case "addGainAp": card.Effects.Add(new GainApEffect { Amount = value.GetInt32() }); break;
                 case "healAmount":
-                    foreach (HealEffect e in card.Effects.OfType<HealEffect>()) e.Amount = value.GetInt32();
+                    foreach (HealEffect e in AllEffects(card.Effects).OfType<HealEffect>()) e.Amount = value.GetInt32();
+                    break;
+                // Same rule as ActionCardSO.marketPriceOverride: 0 means "use the formula".
+                case "price": card.PriceOverride = value.GetInt32() > 0 ? value.GetInt32() : (int?)null; break;
+                case "type": card.Type = Enum.Parse<CardType>(value.GetString(), true); break;
+                case "tags":
+                    card.Tags = value.EnumerateArray().Select(t => Enum.Parse<CardTag>(t.GetString(), true)).ToList();
+                    break;
+                case "effects":
+                    card.Effects = value.EnumerateArray().Select(t => ParseEffect(t.GetString())).ToList();
                     break;
                 case "cleanseRepPerCard":
                     foreach (CleanseRedTapeEffect e in card.Effects.OfType<CleanseRedTapeEffect>()) e.RepPerCard = value.GetInt32();
                     break;
                 default:
                     throw new ArgumentException($"--cards: '{field}' can't be overridden (on {card.Name}).");
+            }
+        }
+
+        /// <summary>
+        /// One effect from a short spec, for "effects" overrides: ap:N, rep:N, draw:N, diagnose:T, cure:T, heal:N, pause,
+        /// trash (any card), trashRedTape, cleanse:N, ward:&lt;spec&gt; (every Ward patient), choice:&lt;spec&gt;|&lt;spec&gt;,
+        /// either:REP,AP. Only effects the game already has as CardEffectSOs.
+        /// </summary>
+        public static EffectDef ParseEffect(string spec)
+        {
+            if (spec.StartsWith("ward:", StringComparison.Ordinal)) return new WardWideEffect { PatientEffect = ParseEffect(spec.Substring(5)) };
+            if (spec.StartsWith("choice:", StringComparison.Ordinal))
+            {
+                string[] parts = spec.Substring(7).Split('|');
+                return new ChoiceEffect { OptionA = ParseEffect(parts[0]), OptionB = ParseEffect(parts[1]), LabelA = parts[0], LabelB = parts[1] };
+            }
+            string[] kv = spec.Split(':');
+            int N(int fallback) => kv.Length > 1 ? int.Parse(kv[1]) : fallback;
+            switch (kv[0])
+            {
+                case "ap": return new GainApEffect { Amount = N(1) };
+                case "rep": return new GainReputationEffect { Amount = N(1) };
+                case "draw": return new DrawCardsEffect { Amount = N(1) };
+                case "diagnose": return new DiagnoseEffect { MaxTier = N(3) };
+                case "cure": return new CureEffect { MaxTier = N(3) };
+                case "heal": return new HealEffect { Amount = N(1) };
+                case "pause": return new PauseEffect();
+                case "trash": return new TrashEffect { RedTapeOnly = false };
+                case "trashRedTape": return new TrashEffect { RedTapeOnly = true };
+                case "cleanse": return new CleanseRedTapeEffect { RepPerCard = N(1) };
+                case "either":
+                {
+                    string[] v = kv[1].Split(',');
+                    return new EitherOrEffect { Reputation = int.Parse(v[0]), Ap = int.Parse(v[1]) };
+                }
+                default: throw new ArgumentException($"--cards: unknown effect '{spec}'.");
+            }
+        }
+
+        private static string EffectText(EffectDef e) => e switch
+        {
+            GainApEffect a => "ap:" + a.Amount,
+            GainReputationEffect r => "rep:" + r.Amount,
+            DrawCardsEffect d => "draw:" + d.Amount,
+            DiagnoseEffect d => "diagnose:" + d.MaxTier,
+            CureEffect c => "cure:" + c.MaxTier,
+            HealEffect h => "heal:" + h.Amount,
+            PauseEffect => "pause",
+            TrashEffect t => t.RedTapeOnly ? "trashRedTape" : "trash",
+            CleanseRedTapeEffect c => "cleanse:" + c.RepPerCard,
+            WardWideEffect w => "ward:" + EffectText(w.PatientEffect),
+            ChoiceEffect c => "choice:" + EffectText(c.OptionA) + "|" + EffectText(c.OptionB),
+            EitherOrEffect e2 => $"either:{e2.Reputation},{e2.Ap}",
+            _ => e.GetType().Name
+        };
+
+        /// <summary>Every effect, including those inside Ward-wide and Choice effects.</summary>
+        private static IEnumerable<EffectDef> AllEffects(IEnumerable<EffectDef> effects)
+        {
+            foreach (EffectDef e in effects)
+            {
+                yield return e;
+                if (e is WardWideEffect w && w.PatientEffect != null)
+                    foreach (EffectDef inner in AllEffects(new[] { w.PatientEffect })) yield return inner;
+                if (e is ChoiceEffect c)
+                    foreach (EffectDef inner in AllEffects(new[] { c.OptionA, c.OptionB }.Where(x => x != null))) yield return inner;
             }
         }
 
@@ -151,7 +226,11 @@ namespace ChiefComplaint.Sim.Data
             "trashRedTapeOnly" => string.Join(",", card.Effects.OfType<TrashEffect>().Select(e => e.RedTapeOnly)),
             "exhaustsAtShiftEnd" => card.ExhaustsAtShiftEnd.ToString(),
             "addGainAp" => string.Join(",", card.Effects.OfType<GainApEffect>().Select(e => e.Amount)),
-            "healAmount" => string.Join(",", card.Effects.OfType<HealEffect>().Select(e => e.Amount)),
+            "healAmount" => string.Join(",", AllEffects(card.Effects).OfType<HealEffect>().Select(e => e.Amount)),
+            "price" => card.MarketPrice.ToString(),
+            "type" => card.Type.ToString(),
+            "tags" => string.Join(",", card.Tags),
+            "effects" => string.Join(", ", card.Effects.Select(EffectText)),
             "cleanseRepPerCard" => string.Join(",", card.Effects.OfType<CleanseRedTapeEffect>().Select(e => e.RepPerCard)),
             _ => "?"
         };

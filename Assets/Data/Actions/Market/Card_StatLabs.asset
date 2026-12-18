@@ -28,14 +28,15 @@ MonoBehaviour:
   cardName: Stat Labs
   cardType: 1
   tags: 
-  rulesText: '50% chance to: Unmask 1 hidden symptom (up to Tier-3).'
+  rulesText: Diagnose 1 hidden symptom (up to Tier 3).
   flavorText: '"I don''t care if the centrifuge is acting up, spin the samples by hand if you have to!"'
   isPlayable: 1
-  successChance: 0.5
+  successChance: 1
   apCost: 0
   reputationCost: 0
   cardsToDraw: 0
   powerTier: 2
+  marketPriceOverride: 7
   exhaustsOnUse: 0
   exhaustsAtShiftEnd: 0
   effects:

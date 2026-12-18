@@ -1,5 +1,20 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
+--- !u!114 &-1588041217881119473
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b4a2311a544226649ab22636d522df49, type: 3}
+  m_Name: EitherOr2Rep2AP
+  m_EditorClassIdentifier: GameScripts::ChiefComplaint.Cards.Effects.EitherOrEffectSO
+  cardName: Grateful Patient
+  reputationGenerated: 2
+  altApGenerated: 2
 --- !u!114 &11400000
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -15,34 +30,22 @@ MonoBehaviour:
   cardName: Grateful Patient
   cardType: 0
   tags: 
-  rulesText: Gain 3 Reputation. Exhausts.
+  rulesText: 'Choose one: gain 2 Reputation, or gain 2 AP. Draw 1 card.'
   flavorText: They insisted on giving back after the incredible care their spouse received in the ICU.
   isPlayable: 1
   successChance: 1
-  apCost: 1
+  apCost: 0
   reputationCost: 0
-  cardsToDraw: 0
+  cardsToDraw: 1
   powerTier: 2
-  exhaustsOnUse: 1
+  marketPriceOverride: 7
+  exhaustsOnUse: 0
   exhaustsAtShiftEnd: 0
   effects:
-  - {fileID: 3250616386878591184}
+  - {fileID: -1588041217881119473}
   upgradesTo: {fileID: 11400000, guid: 9faa2cd1cadbe674b830e67b1b204e56, type: 2}
-  upgradeCost: 7
+  upgradeCost: 10
   upgradeTokenCost: 2
   upgradeTokenAnyColour: 1
   upgradeTokenColour: 0
   cardArt: {fileID: 0}
---- !u!114 &3250616386878591184
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 2c7cba7fd310eb343b3d0291f39dc1d4, type: 3}
-  m_Name: GainReputationEffect
-  m_EditorClassIdentifier: GameScripts:ChiefComplaint.Cards.Effects:GainReputationEffectSO
-  reputationGenerated: 3

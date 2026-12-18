@@ -39,6 +39,7 @@ Options:
             ["nobuy"] = "greedy heuristic player that never spends Funding",
             ["randombuy"] = "greedy player, buys random affordable items",
             ["smart"] = "greedy player with a sensible shopping list (AP engine, diagnosis tier, treatment tier when needed, Rep when low)",
+            ["saver"] = "smart player that saves Funding for upgrades and buys market cards only for low Rep or Red Tape removal",
             ["stall"] = "smart player that stops completing cures after 2, to keep the run on Walk-Ins (escalation exploit test)",
             ["admitall"] = "smart player that stamps ADMIT on every intake slip without checking (is the check worth doing?)"
         };
@@ -161,6 +162,18 @@ Options:
             "nobuy" => sd => new GreedyBot(sd, new NoPurchases(), name: "nobuy"),
             "randombuy" => sd => new GreedyBot(sd, new RandomPurchases(), name: "randombuy"),
             "smart" => sd => new GreedyBot(sd, new HeuristicPurchases(), name: "smart"),
+            "saver" => sd => new GreedyBot(sd, new SaverPurchases(), name: "saver"),
+            // Experiment: "saver+<card>" or "saver+<card>*<copies>" (default 2 copies) adds one market card to the saver.
+            _ when name.StartsWith("saver+", StringComparison.Ordinal) => sd =>
+            {
+                string spec = name.Substring("saver+".Length);
+                bool first = spec.EndsWith("!", StringComparison.Ordinal);
+                if (first) spec = spec.Substring(0, spec.Length - 1);
+                int star = spec.LastIndexOf('*');
+                int copies = star > 0 ? int.Parse(spec.Substring(star + 1)) : 2;
+                string card = star > 0 ? spec.Substring(0, star) : spec;
+                return new GreedyBot(sd, new SaverPurchases(card, copies, first), name: "saver");
+            },
             "stall" => sd => new GreedyBot(sd, new HeuristicPurchases(), new GreedyOptions { StallAtCures = 2 }, name: "stall"),
             "admitall" => sd => new GreedyBot(sd, new HeuristicPurchases(), new GreedyOptions { IntakeAccuracy = 0, IntakeFalseAlarm = 0 }, name: "admitall"),
             _ => throw new ArgumentException($"Unknown bot '{name}'. Known: {string.Join(", ", BotDescriptions.Keys)}")

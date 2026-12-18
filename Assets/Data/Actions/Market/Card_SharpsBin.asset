@@ -28,16 +28,17 @@ MonoBehaviour:
   cardName: Sharps Bin
   cardType: 6
   tags: 
-  rulesText: Drop on a Red Tape card in your hand to dispose of it. Draw 1 card. Exhausts; leaves at the end of the shift if unused.
+  rulesText: Drop on a Red Tape card in your hand to dispose of it. Draw 1 card.
   flavorText: Points down, lid shut, no regrets.
   isPlayable: 1
   successChance: 1
   apCost: 0
   reputationCost: 0
   cardsToDraw: 1
-  powerTier: 1
-  exhaustsOnUse: 1
-  exhaustsAtShiftEnd: 1
+  powerTier: 2
+  marketPriceOverride: 3
+  exhaustsOnUse: 0
+  exhaustsAtShiftEnd: 0
   effects:
   - {fileID: -4353059634709318146}
   upgradesTo: {fileID: 0}

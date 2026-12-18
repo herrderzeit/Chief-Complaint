@@ -269,6 +269,8 @@ namespace ChiefComplaint.Sim.Data
             card.ReputationCost = doc.GetInt("reputationCost");
             card.CardsToDraw = doc.GetInt("cardsToDraw");
             card.PowerTier = doc.GetInt("powerTier", 1);
+            int priceOverride = doc.GetInt("marketPriceOverride", 0);
+            card.PriceOverride = priceOverride > 0 ? priceOverride : (int?)null;
             card.ExhaustsOnUse = doc.GetBool("exhaustsOnUse");
             card.ExhaustsAtShiftEnd = doc.GetBool("exhaustsAtShiftEnd");
             card.UpgradeCost = doc.GetInt("upgradeCost", 5);
