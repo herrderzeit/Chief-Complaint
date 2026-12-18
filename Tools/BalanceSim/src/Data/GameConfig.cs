@@ -25,11 +25,12 @@ namespace ChiefComplaint.Sim.Data
         public int CureReputationCap = 2;
 
         // PatientDeckManager
+        // 0 = by shift only (the scene uses 0 for both since the Accreditation Inspections, 2026-12-18).
         public int AmbulanceCureThreshold = 3;
         public int TraumaFlightCureThreshold = 8;
         // Time-based escalation: the pool also unlocks at the start of this shift (0 = cures only).
         public int AmbulanceShiftThreshold = 5;
-        public int TraumaFlightShiftThreshold = 10;
+        public int TraumaFlightShiftThreshold = 15;
         // GameManager: Reputation lost when an arriving patient is diverted because Triage is full (0 = free).
         public int DiversionReputationPenalty = 3;
 
@@ -75,6 +76,34 @@ namespace ChiefComplaint.Sim.Data
         /// <summary>Mirrors <c>IntakeRulesSO.FaultChance</c>.</summary>
         public float IntakeFaultChance(int shift) =>
             Math.Min(IntakeFaultChanceCap, IntakeFaultChanceStart + IntakeFaultChancePerShift * Math.Max(0, shift - 1));
+
+        // GameManager.accreditationRules (AccreditationRulesSO; 0 = off, the loader fills these from the asset). With
+        // them on, the run lasts InspectionEveryNShifts * InspectionCount shifts and an inspector checks the hospital at
+        // the end of every Nth shift. Each list holds one value per inspection, comma separated (the last value repeats).
+        // FailEndsRun, FailReputationPenalty, PassFundingGrant and MinTier3Cards are simulator-only experiment knobs.
+        public int InspectionEveryNShifts = 0;
+        public int InspectionCount = 4;
+        public bool InspectionFailEndsRun = true;
+        public int InspectionFailReputationPenalty = 3;     // when a failed inspection doesn't end the run
+        public int InspectionPassFundingGrant = 0;
+        public string InspectionMinReputation = "8,10,8,6";
+        public string InspectionMaxCodeBlue = "1,1,2,4";        // patients at or below LowStabilityThreshold
+        public string InspectionMinUpgradedCards = "2,4,5,6";   // owned cards at Tier 2 or higher
+        public string InspectionMinTier3Cards = "0";
+        public string InspectionMinCuresSinceLast = "3,2,2,2";
+        public string InspectionMaxDeathsSinceLast = "1,1,1,2";
+
+        public bool InspectionsEnabled => InspectionEveryNShifts > 0 && InspectionCount > 0;
+        /// <summary>The shift that ends the run: the last inspection when inspections are on, else ShiftsToWin.</summary>
+        public int FinalShift => InspectionsEnabled ? InspectionEveryNShifts * InspectionCount : ShiftsToWin;
+
+        /// <summary>The value for inspection <paramref name="number"/> (1-based) from a comma-separated list.</summary>
+        public static int InspectionValue(string list, int number)
+        {
+            string[] parts = (list ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            if (parts.Length == 0) return 0;
+            return int.Parse(parts[Math.Min(number, parts.Length) - 1], CultureInfo.InvariantCulture);
+        }
 
         // PatientCardView
         public int LowStabilityThreshold = 3;

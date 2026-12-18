@@ -28,6 +28,7 @@ namespace ChiefComplaint.Sim.Stats
         public int FinalReputation;
         public int FinalFunding;
         public readonly List<ShiftSnapshot> Shifts = new List<ShiftSnapshot>();
+        public readonly List<InspectionResult> Inspections = new List<InspectionResult>();
 
         public readonly int[] Arrivals = new int[3];
         public readonly int[] Cures = new int[3];
@@ -135,6 +136,7 @@ namespace ChiefComplaint.Sim.Stats
             Record.Won = game.Phase == Phase.Won;
             Record.LastShift = game.Shift;
             Record.LossCause = game.LossCause;
+            Record.Inspections.AddRange(game.Inspections);
             Record.FinalReputation = game.Reputation;
             Record.FinalFunding = game.Funding;
             Record.IntakeReferrals = game.IntakeReferrals;

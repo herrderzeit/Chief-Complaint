@@ -1,0 +1,40 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0075e1f3e49c7f34cbd5cd1de6e91b15, type: 3}
+  m_Name: AccreditationRules
+  m_EditorClassIdentifier: GameScripts::ChiefComplaint.Core.AccreditationRulesSO
+  inspectionEveryNShifts: 5
+  inspections:
+  - title: Initial Review
+    minReputation: 8
+    maxCodeBlue: 1
+    minUpgradedCards: 2
+    minCuresSinceLast: 3
+    maxDeathsSinceLast: 1
+  - title: Clinical Audit
+    minReputation: 10
+    maxCodeBlue: 1
+    minUpgradedCards: 4
+    minCuresSinceLast: 2
+    maxDeathsSinceLast: 1
+  - title: Safety Review
+    minReputation: 8
+    maxCodeBlue: 2
+    minUpgradedCards: 5
+    minCuresSinceLast: 2
+    maxDeathsSinceLast: 1
+  - title: Full Accreditation
+    minReputation: 6
+    maxCodeBlue: 4
+    minUpgradedCards: 6
+    minCuresSinceLast: 2
+    maxDeathsSinceLast: 2

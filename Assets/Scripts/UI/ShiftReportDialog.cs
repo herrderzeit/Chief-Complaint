@@ -83,7 +83,7 @@ namespace ChiefComplaint.UI
         private bool revealing;
         private RectTransform box, viewport, content, divider;
         private ScrollRect scrollRect;
-        private TextMeshProUGUI titleText, emptyText, totalsText, auditText;
+        private TextMeshProUGUI titleText, emptyText, totalsText, auditText, inspectionText;
         private Button continueButton;
 
         // -------------------------------------------------------------------------
@@ -215,7 +215,11 @@ namespace ChiefComplaint.UI
             auditText.gameObject.SetActive(audit);
             if (audit) auditText.text = IntakeText(report);
 
-            Layout(count, audit);
+            InspectionResult inspection = report.Inspection;
+            inspectionText.gameObject.SetActive(inspection != null);
+            if (inspection != null) inspectionText.text = InspectionText(inspection);
+
+            Layout(count, audit, inspection != null);
             scrollRect.verticalNormalizedPosition = 1f;
 
             backdrop.SetActive(true);
@@ -337,7 +341,7 @@ namespace ChiefComplaint.UI
         }
 
         /// <summary>Sizes the list to its rows (scrolling past <see cref="MaxVisibleRows"/>) and stacks the sections below it.</summary>
-        private void Layout(int rowCount, bool audit)
+        private void Layout(int rowCount, bool audit, bool inspection = false)
         {
             int shown = Mathf.Max(1, rowCount);
             float contentHeight = shown * RowHeight + (shown - 1) * RowGap;
@@ -349,6 +353,16 @@ namespace ChiefComplaint.UI
             scrollRect.vertical = rowCount > MaxVisibleRows;
 
             float y = TopPadding + TitleHeight + SectionGap;
+
+            if (inspection)
+            {
+                // The passed inspection leads the report: its heading plus one line per check.
+                float inspectionHeight = inspectionText.GetPreferredValues(inspectionText.text, RowWidth, 0f).y + 8f;
+                inspectionText.rectTransform.sizeDelta = new Vector2(RowWidth, inspectionHeight);
+                inspectionText.rectTransform.anchoredPosition = new Vector2(0f, -y);
+                y += inspectionHeight + SectionGap;
+            }
+
             viewport.anchoredPosition = new Vector2(0f, -y);
             viewport.sizeDelta = new Vector2(RowWidth, listHeight);
             y += listHeight + SectionGap;
@@ -390,6 +404,11 @@ namespace ChiefComplaint.UI
 
             titleText = RuntimeUIBuilder.MakeText(box, "Title", 32, Vector2.zero, new Vector2(BoxWidth - 40f, TitleHeight), "", FontStyles.Bold, TextColour);
             PinTop(titleText.rectTransform, TopPadding);
+
+            inspectionText = RuntimeUIBuilder.MakeText(box, "Inspection", 18, Vector2.zero, new Vector2(RowWidth, 40f), "", FontStyles.Normal, TextColour);
+            inspectionText.lineSpacing = 6f;
+            PinTop(inspectionText.rectTransform, 0f);
+            inspectionText.gameObject.SetActive(false);
 
             BuildList();
 
@@ -540,6 +559,34 @@ namespace ChiefComplaint.UI
             {
                 auditBuilder.Append("\n<size=95%><b>").Append(findings[i].PatientName).Append("</b>: ")
                     .Append(findings[i].Reason).Append(" (+").Append(findings[i].RedTape).Append(" Red Tape)</size>");
+            }
+            return auditBuilder.ToString();
+        }
+
+        private const string PassColour = "#7FE08F";
+
+        /// <summary>
+        /// The passed inspection: "Accreditation Inspection N passed: title" then each check as
+        /// "Reputation 9 (at least 8)". Only passes reach the report; a fail or the final pass ends the run first.
+        /// </summary>
+        private static string InspectionText(InspectionResult inspection)
+        {
+            auditBuilder.Clear();
+            auditBuilder.Append("<b><size=120%><color=").Append(PassColour).Append(">Accreditation Inspection ")
+                .Append(inspection.Number).Append(" passed: ").Append(inspection.Criteria.title).Append("</color></size></b>");
+
+            InspectionCheck[] checks = AccreditationTracker.AllChecks;
+            InspectionSnapshot snapshot = inspection.Snapshot;
+            for (int i = 0; i < checks.Length; i++)
+            {
+                InspectionCheck check = checks[i];
+                bool met = AccreditationTracker.IsMet(check, inspection.Criteria, snapshot);
+                // Two rows: three checks, then two, so it stays readable at the report's width.
+                auditBuilder.Append(i == 0 || i == 3 ? "\n" : "   ").Append("<color=").Append(met ? PassColour : "#FF6B5C").Append('>')
+                    .Append(AccreditationPanel.CheckLabel(check)).Append(' ').Append(snapshot.ValueOf(check))
+                    .Append("</color><color=").Append(HeadingColour).Append("> (")
+                    .Append(AccreditationTracker.IsMaximum(check) ? "at most " : "at least ")
+                    .Append(AccreditationTracker.LimitOf(check, inspection.Criteria)).Append(")</color>");
             }
             return auditBuilder.ToString();
         }

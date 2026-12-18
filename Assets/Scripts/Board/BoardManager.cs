@@ -20,6 +20,8 @@ namespace ChiefComplaint.Board
     {
         /// <summary>Raised with the number of patients currently in critical condition (Code Blue).</summary>
         public event System.Action<int> OnCodeBlueCountChanged;
+        /// <summary>Raised when a patient on the board dies (stability reached 0).</summary>
+        public event System.Action<PatientCardView> OnPatientDied;
         /// <summary>Raised when an arriving patient is diverted because every Triage slot is full (world position for feedback).</summary>
         public event System.Action<Vector3> OnPatientDiverted;
 
@@ -85,6 +87,12 @@ namespace ChiefComplaint.Board
         /// <summary>Broadcasts the number of Code Blues (patients in critical stability) currently on the board.</summary>
         public void NotifyCodeBlueStatus()
         {
+            OnCodeBlueCountChanged?.Invoke(CountCodeBlue());
+        }
+
+        /// <summary>Patients currently in Code Blue: live, and at or below the low-stability threshold.</summary>
+        public int CountCodeBlue()
+        {
             int codeBlueCount = 0;
             for (int i = 0; i < activePatients.Count; i++)
             {
@@ -93,11 +101,12 @@ namespace ChiefComplaint.Board
                     codeBlueCount++;
                 }
             }
-            OnCodeBlueCountChanged?.Invoke(codeBlueCount);
+            return codeBlueCount;
         }
 
         private void HandlePatientDied(PatientCardView patient)
         {
+            OnPatientDied?.Invoke(patient);
             NotifyCodeBlueStatus(); // Update count since they are no longer alive
         }
 

@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.Serialization;
 using UnityEngine.UI;
 using TMPro;
 using ChiefComplaint.Board;
@@ -23,7 +22,7 @@ namespace ChiefComplaint.ResearchDevelopment
     public class ResearchDevelopmentManager : MonoBehaviour
     {
         [Header("UI References")]
-        [FormerlySerializedAs("staffRoomPanel"), FormerlySerializedAs("draftPanel")] public GameObject researchDevelopmentPanel;
+        public GameObject researchDevelopmentPanel;
         [Tooltip("One market offer; an instance is spawned into the market container for each card on sale.")]
         public MarketCardView marketCardPrefab;
         public Transform marketContainer;

@@ -1,5 +1,4 @@
 using UnityEngine;
-using UnityEngine.Serialization;
 using TMPro;
 using ChiefComplaint.Board;
 using ChiefComplaint.Cards.Data;
@@ -27,6 +26,15 @@ namespace ChiefComplaint.Core
         Paused
     }
 
+    /// <summary>Why a run ended in defeat.</summary>
+    public enum GameOverReason
+    {
+        /// <summary>Reputation reached 0.</summary>
+        Reputation,
+        /// <summary>The hospital failed an Accreditation Inspection.</summary>
+        FailedAccreditation
+    }
+
     /// <summary>
     /// Central game orchestrator. Owns the AP and Reputation economy, drives the
     /// shift loop, and delegates board/R&amp;D control to its sub-managers.
@@ -38,7 +46,7 @@ namespace ChiefComplaint.Core
 
         [Header("Sub-Managers")]
         public BoardManager boardManager;
-        [FormerlySerializedAs("staffRoomManager"), FormerlySerializedAs("draftManager")] public ResearchDevelopmentManager researchDevelopmentManager;
+        public ResearchDevelopmentManager researchDevelopmentManager;
 
         [Header("Game Over")]
         /// <summary>The full-screen Game Over overlay. Assign in the Inspector.</summary>
@@ -61,6 +69,18 @@ namespace ChiefComplaint.Core
         /// The report instance is reused every shift: read it in the handler, don't keep it.
         /// </summary>
         public event System.Action<ShiftReport> OnShiftReportReady;
+
+        /// <summary>
+        /// Raised at End Shift when an Accreditation Inspection has been held, before the run continues, ends
+        /// (a fail) or is won (the final inspection). The result is also in <see cref="LastShiftReport"/>.
+        /// </summary>
+        public event System.Action<InspectionResult> OnInspectionResolved;
+
+        /// <summary>
+        /// Raised whenever something the next inspection checks may have changed (Reputation, Code Blue, cures,
+        /// deaths, the deck, the shift or phase). Read <see cref="CurrentInspectionSnapshot"/> in the handler.
+        /// </summary>
+        public event System.Action OnInspectionProgressChanged;
 
         private readonly ShiftReport shiftReport = new ShiftReport();
 
@@ -111,8 +131,38 @@ namespace ChiefComplaint.Core
         }
         [Tooltip("When a patient dies, a random Red Tape card (incident paperwork) is added to the discard pile.")]
         public bool deathAddsRedTape = true;
-        [Tooltip("Surviving this many shifts wins the run. 0 disables the win condition.")]
+        [Tooltip("Surviving this many shifts wins the run when no Accreditation Rules are set. 0 disables the win condition.")]
         [Min(0)] public int shiftsToWin = 15;
+
+        [Header("Accreditation")]
+        [Tooltip("The Accreditation Inspection win condition. When set, the run ends at its final inspection and Shifts To Win is ignored.")]
+        [SerializeField] private AccreditationRulesSO accreditationRules;
+
+        private AccreditationTracker accreditation;
+
+        /// <summary>The inspection rules, or null to use <see cref="shiftsToWin"/>. Setting them starts a fresh tracker.</summary>
+        public AccreditationRulesSO AccreditationRules
+        {
+            get => accreditationRules;
+            set { accreditationRules = value; accreditation = null; }
+        }
+
+        /// <summary>This run's inspection state, or null when the run has no Accreditation Rules.</summary>
+        public AccreditationTracker Accreditation
+        {
+            get
+            {
+                if (accreditation == null && accreditationRules != null && accreditationRules.InspectionCount > 0)
+                    accreditation = new AccreditationTracker(accreditationRules);
+                return accreditation;
+            }
+        }
+
+        /// <summary>The last shift of the run: the final inspection's shift, or <see cref="shiftsToWin"/> without rules.</summary>
+        public int FinalShift => Accreditation != null ? accreditationRules.FinalShift : shiftsToWin;
+
+        /// <summary>Why the run was lost (meaningful once the phase is GameOver and the run wasn't won).</summary>
+        public GameOverReason LastGameOverReason { get; private set; }
 
         [Header("Activity Funding")]
         [Tooltip("Funding paid for curing a Walk-In patient.")]
@@ -152,6 +202,7 @@ namespace ChiefComplaint.Core
         {
             if (gameOverScreen != null) gameOverScreen.gameObject.SetActive(false);
             if (boardManager != null) boardManager.OnPatientDiverted += DivertPatient;
+            SubscribeInspectionProgress();
 
             if (PlayerPrefs.GetInt(TutorialCompletedKey, 0) == 0)
             {
@@ -288,7 +339,7 @@ namespace ChiefComplaint.Core
         public static bool IsExtraPatientShift(int shift, int everyNShifts) => everyNShifts > 0 && shift % everyNShifts == 0;
 
         /// <summary><c>true</c> during the last shift of a run with a win condition.</summary>
-        public bool IsFinalShift => shiftsToWin > 0 && currentShift >= shiftsToWin;
+        public bool IsFinalShift => FinalShift > 0 && currentShift >= FinalShift;
 
         /// <summary>Opens the inter-shift R&amp;D panel. Ignored unless a shift is in progress.</summary>
         public void EnterResearchDevelopment()
@@ -305,6 +356,25 @@ namespace ChiefComplaint.Core
             resolvingShiftEnd = true;
             if (boardManager != null) boardManager.ResolveSurgeries();
             resolvingShiftEnd = false;
+
+            // An Accreditation Inspection at the end of every Nth shift: a fail ends the run, the final pass wins it.
+            if (CurrentPhase != GamePhase.GameOver)
+            {
+                InspectionResult inspection = RunInspection();
+                if (inspection != null)
+                {
+                    if (!inspection.Passed)
+                    {
+                        TriggerGameOver(GameOverReason.FailedAccreditation);
+                        return;
+                    }
+                    if (inspection.IsFinal)
+                    {
+                        TriggerVictory();
+                        return;
+                    }
+                }
+            }
 
             // Finishing the final shift wins the run instead of opening R&D. There is deliberately no last round
             // of decay: the goal is to get through the final shift, and a decay after it decided runs on whoever
@@ -418,7 +488,112 @@ namespace ChiefComplaint.Core
         protected override void OnDestroy()
         {
             if (boardManager != null) boardManager.OnPatientDiverted -= DivertPatient;
+            UnsubscribeInspectionProgress();
             base.OnDestroy();
+        }
+
+        // -------------------------------------------------------------------------
+        // Accreditation Inspections
+        // -------------------------------------------------------------------------
+
+        /// <summary>
+        /// Holds the inspection due at the end of the current shift, if any, records it in the shift report and
+        /// raises <see cref="OnInspectionResolved"/>. Returns null when there are no rules or no inspection is due.
+        /// </summary>
+        private InspectionResult RunInspection()
+        {
+            AccreditationTracker tracker = Accreditation;
+            if (tracker == null) return null;
+
+            InspectionResult result = tracker.Inspect(currentShift, currentReputation, CountCodeBlue(), CountUpgradedCards(), CountCures());
+            if (result == null) return null;
+
+            shiftReport.Inspection = result;
+            GameLog.Info(result.Passed
+                ? $"Accreditation Inspection {result.Number} ({result.Criteria.title}) passed."
+                : $"Accreditation Inspection {result.Number} ({result.Criteria.title}) FAILED: {string.Join(", ", result.FailedChecks)}.");
+            OnInspectionResolved?.Invoke(result);
+            return result;
+        }
+
+        /// <summary>What the next inspector would see right now, or default when the run has no Accreditation Rules.</summary>
+        public InspectionSnapshot CurrentInspectionSnapshot()
+        {
+            AccreditationTracker tracker = Accreditation;
+            return tracker == null ? default : tracker.Snapshot(currentReputation, CountCodeBlue(), CountUpgradedCards(), CountCures());
+        }
+
+        /// <summary>The next inspection's number (1-based), or 0 when there are no rules or all have been held.</summary>
+        public int NextInspectionNumber
+        {
+            get
+            {
+                AccreditationTracker tracker = Accreditation;
+                if (tracker == null) return 0;
+                int number = accreditationRules.NextInspectionNumber(currentShift);
+                // The current shift's inspection is already behind us once it has been held.
+                if (number != 0 && number <= tracker.Results.Count) number = tracker.Results.Count + 1;
+                return number <= accreditationRules.InspectionCount ? number : 0;
+            }
+        }
+
+        private int CountCodeBlue() => boardManager != null ? boardManager.CountCodeBlue() : 0;
+        private static int CountUpgradedCards() => DeckManager.Instance != null ? DeckManager.Instance.CountOwnedCardsAtTier(2) : 0;
+        private static int CountCures() => PatientDeckManager.Instance != null ? PatientDeckManager.Instance.patientsCured : 0;
+
+        private PatientDeckManager progressPatientDeck;
+        private DeckManager progressDeck;
+
+        private void SubscribeInspectionProgress()
+        {
+            if (boardManager != null)
+            {
+                boardManager.OnPatientDied += HandlePatientDied;
+                boardManager.OnCodeBlueCountChanged += HandleProgressInt;
+            }
+            progressPatientDeck = PatientDeckManager.Instance;
+            if (progressPatientDeck != null) progressPatientDeck.OnPatientsCuredChanged += HandleProgressInt;
+            progressDeck = DeckManager.Instance;
+            if (progressDeck != null)
+            {
+                progressDeck.OnDeckCountChanged += HandleProgressInt;
+                progressDeck.OnDiscardCountChanged += HandleProgressInt;
+            }
+            OnReputationChanged += HandleProgressInt;
+            OnShiftChanged += HandleProgressInt;
+            OnPhaseChanged += HandleProgressPhase;
+        }
+
+        private void UnsubscribeInspectionProgress()
+        {
+            if (boardManager != null)
+            {
+                boardManager.OnPatientDied -= HandlePatientDied;
+                boardManager.OnCodeBlueCountChanged -= HandleProgressInt;
+            }
+            if (progressPatientDeck != null) progressPatientDeck.OnPatientsCuredChanged -= HandleProgressInt;
+            if (progressDeck != null)
+            {
+                progressDeck.OnDeckCountChanged -= HandleProgressInt;
+                progressDeck.OnDiscardCountChanged -= HandleProgressInt;
+            }
+            OnReputationChanged -= HandleProgressInt;
+            OnShiftChanged -= HandleProgressInt;
+            OnPhaseChanged -= HandleProgressPhase;
+        }
+
+        private void HandlePatientDied(PatientCardView patient)
+        {
+            Accreditation?.RecordDeath();
+            RaiseInspectionProgress();
+        }
+
+        private void HandleProgressInt(int _) => RaiseInspectionProgress();
+        private void HandleProgressPhase(GamePhase _) => RaiseInspectionProgress();
+
+        private void RaiseInspectionProgress()
+        {
+            if (Accreditation != null) OnInspectionProgressChanged?.Invoke();
         }
 
         /// <summary>
@@ -518,13 +693,16 @@ namespace ChiefComplaint.Core
         /// Activates the Game Over screen when the hospital goes bankrupt (Reputation ≤ 0).
         /// Guarded by <see cref="isGameOver"/> so it can only fire once per run.
         /// </summary>
-        public void TriggerGameOver()
+        public void TriggerGameOver(GameOverReason reason = GameOverReason.Reputation)
         {
             if (isGameOver) return;
             isGameOver = true;
+            LastGameOverReason = reason;
             SetPhase(GamePhase.GameOver);
 
-            GameLog.Warn("GAME OVER: The hospital has gone bankrupt from malpractice!");
+            GameLog.Warn(reason == GameOverReason.FailedAccreditation
+                ? "GAME OVER: The hospital failed its Accreditation Inspection!"
+                : "GAME OVER: The hospital has gone bankrupt from malpractice!");
 
             if (gameOverScreen != null)
             {
@@ -547,7 +725,9 @@ namespace ChiefComplaint.Core
             isGameOver = true;
             SetPhase(GamePhase.GameOver);
 
-            GameLog.Info($"VICTORY: The hospital survived all {shiftsToWin} shifts!");
+            GameLog.Info(Accreditation != null
+                ? $"VICTORY: The hospital passed all {accreditationRules.InspectionCount} Accreditation Inspections!"
+                : $"VICTORY: The hospital survived all {shiftsToWin} shifts!");
 
             if (gameOverScreen != null)
             {

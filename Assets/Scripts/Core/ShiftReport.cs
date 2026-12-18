@@ -126,8 +126,11 @@ namespace ChiefComplaint.Core
         public int TotalReputation { get; private set; }
         public int TotalFunding { get; private set; }
 
+        /// <summary>The Accreditation Inspection held at the end of this shift, or null if there was none.</summary>
+        public InspectionResult Inspection { get; set; }
+
         /// <summary>True when there is anything worth showing.</summary>
-        public bool HasContent => discharges.Count > 0 || AuditRedTape > 0 || referrals.Count > 0;
+        public bool HasContent => discharges.Count > 0 || AuditRedTape > 0 || referrals.Count > 0 || Inspection != null;
 
         /// <summary>Starts a fresh report for <paramref name="shift"/>.</summary>
         public void Begin(int shift)
@@ -140,6 +143,7 @@ namespace ChiefComplaint.Core
             AuditRedTape = 0;
             TotalReputation = 0;
             TotalFunding = 0;
+            Inspection = null;
         }
 
         /// <summary>Adds one discharged patient and their rewards to the totals.</summary>

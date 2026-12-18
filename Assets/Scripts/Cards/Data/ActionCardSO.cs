@@ -1,5 +1,4 @@
 using UnityEngine;
-using UnityEngine.Serialization;
 
 /// <summary>Defines the five categories of playable action cards in the game.</summary>
 public enum ActionCardType
@@ -92,9 +91,9 @@ namespace ChiefComplaint.Cards.Data
 
     [Header("R&D Upgrades")]
     [Tooltip("The card this upgrades into when paying Funding in R&D.")]
-    [FormerlySerializedAs("directDraftUpgrade")] public ActionCardSO upgradesTo;
+    public ActionCardSO upgradesTo;
     [Tooltip("The Funding cost to upgrade to the upgradesTo card.")]
-    [FormerlySerializedAs("draftUpgradeCost")] public int upgradeCost = 5;
+    public int upgradeCost = 5;
 
     [Tooltip("Upgrade tokens needed for the direct upgrade, on top of Funding. Tokens are earned by treating symptoms in a department.")]
     [Min(0)] public int upgradeTokenCost = 0;

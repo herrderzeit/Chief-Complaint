@@ -30,7 +30,7 @@ namespace ChiefComplaint.Sim.Engine
         public Phase Phase { get; private set; } = Phase.Shift;
         public bool IsOver => Phase == Phase.Won || Phase == Phase.Lost;
         /// <summary>Mirrors <c>GameManager.IsFinalShift</c>.</summary>
-        public bool IsFinalShift => Config.ShiftsToWin > 0 && Shift >= Config.ShiftsToWin;
+        public bool IsFinalShift => Config.FinalShift > 0 && Shift >= Config.FinalShift;
         public string LossCause { get; private set; } = "";
 
         // Cards (DeckManager)
@@ -46,6 +46,7 @@ namespace ChiefComplaint.Sim.Engine
         private readonly List<PatientDef> activePatientDeck = new List<PatientDef>();
         private readonly HashSet<SymptomCategory> usedDepartments = new HashSet<SymptomCategory>();
         public int PatientsCured { get; private set; }
+        public int PatientsDied { get; private set; }
         public bool AmbulancesUnlocked { get; private set; }
         public bool TraumaFlightsUnlocked { get; private set; }
         private int nextPatientId = 1;
@@ -64,6 +65,11 @@ namespace ChiefComplaint.Sim.Engine
         public int IntakeFaultyAdmissions { get; private set; }
         public int IntakeFaultsCaught { get; private set; }
         public int ClaimsRejected { get; private set; }
+
+        // Accreditation inspections (AccreditationTracker; numbers in GameConfig.Inspection*)
+        public readonly List<InspectionResult> Inspections = new List<InspectionResult>();
+        private int curesAtLastInspection, deathsAtLastInspection;
+        public int CodeBlueCount => ActivePatients.Count(p => p.Stability <= Config.LowStabilityThreshold);
 
         // R&D (ResearchDevelopmentManager)
         // Supply room (ResearchDevelopmentManager / SupplyRoom): one entry per Data.SupplyPiles pile.
@@ -434,6 +440,12 @@ namespace ChiefComplaint.Sim.Engine
             observer?.OnShiftEnded(this, leftOver);
             if (IsOver) return;
 
+            if (Config.InspectionsEnabled && Shift % Config.InspectionEveryNShifts == 0)
+            {
+                RunInspection();
+                if (IsOver) return;
+            }
+
             if (IsFinalShift)
             {
                 // GameManager.EnterResearchDevelopment: finishing the final shift wins, with no last round of decay.
@@ -449,6 +461,48 @@ namespace ChiefComplaint.Sim.Engine
             ClockOffStaff();
             DiscardHand();
             Restock();
+        }
+
+        /// <summary>
+        /// Mirrors <c>GameManager.RunInspection</c> / <c>AccreditationTracker.Inspect</c>: at the end of every Nth shift,
+        /// after surgeries, checks Reputation, Code Blues, upgraded cards, and cures and deaths since the last
+        /// inspection. A fail ends the run (GameManager.TriggerGameOver), the final pass wins it.
+        /// The Tier 3 check and the soft-fail / pass-grant options exist only in the simulator, for experiments.
+        /// </summary>
+        private void RunInspection()
+        {
+            int n = Inspections.Count + 1;
+            int V(string list) => GameConfig.InspectionValue(list, n);
+            int upgraded = OwnedCards.Count(c => c.PowerTier >= 2);
+            int tier3 = OwnedCards.Count(c => c.PowerTier >= 3);
+            int cures = PatientsCured - curesAtLastInspection;
+            int deaths = PatientsDied - deathsAtLastInspection;
+            var result = new InspectionResult
+            {
+                Number = n, Shift = Shift, Reputation = Reputation, CodeBlue = CodeBlueCount,
+                UpgradedCards = upgraded, Tier3Cards = tier3, CuresSinceLast = cures, DeathsSinceLast = deaths
+            };
+            if (Reputation < V(Config.InspectionMinReputation)) result.Failed.Add("reputation");
+            if (CodeBlueCount > V(Config.InspectionMaxCodeBlue)) result.Failed.Add("code blue");
+            if (upgraded < V(Config.InspectionMinUpgradedCards)) result.Failed.Add("upgraded cards");
+            if (tier3 < V(Config.InspectionMinTier3Cards)) result.Failed.Add("tier 3 cards");
+            if (cures < V(Config.InspectionMinCuresSinceLast)) result.Failed.Add("cures");
+            if (deaths > V(Config.InspectionMaxDeathsSinceLast)) result.Failed.Add("deaths");
+            Inspections.Add(result);
+            curesAtLastInspection = PatientsCured;
+            deathsAtLastInspection = PatientsDied;
+
+            if (result.Passed)
+            {
+                AddFunding(Config.InspectionPassFundingGrant, "inspection");
+                return;
+            }
+            if (Config.InspectionFailEndsRun)
+            {
+                Phase = Phase.Lost;
+                LossCause = $"inspection {n}";
+            }
+            else SpendReputation(Config.InspectionFailReputationPenalty, $"inspection {n}");
         }
 
         // =====================================================================
@@ -685,12 +739,15 @@ namespace ChiefComplaint.Sim.Engine
         {
             bool ambulanceByShift = Config.AmbulanceShiftThreshold > 0 && Shift >= Config.AmbulanceShiftThreshold;
             bool traumaByShift = Config.TraumaFlightShiftThreshold > 0 && Shift >= Config.TraumaFlightShiftThreshold;
-            if ((PatientsCured >= Config.AmbulanceCureThreshold || ambulanceByShift) && !AmbulancesUnlocked)
+            // A cure threshold of 0 means "by shift only" (PatientDeckManager.CheckProgressionTriggers).
+            bool ambulanceByCures = Config.AmbulanceCureThreshold > 0 && PatientsCured >= Config.AmbulanceCureThreshold;
+            bool traumaByCures = Config.TraumaFlightCureThreshold > 0 && PatientsCured >= Config.TraumaFlightCureThreshold;
+            if ((ambulanceByCures || ambulanceByShift) && !AmbulancesUnlocked)
             {
                 activePatientDeck.AddRange(Data.AmbulancePool);
                 AmbulancesUnlocked = true;
             }
-            if ((PatientsCured >= Config.TraumaFlightCureThreshold || traumaByShift) && !TraumaFlightsUnlocked)
+            if ((traumaByCures || traumaByShift) && !TraumaFlightsUnlocked)
             {
                 activePatientDeck.AddRange(Data.TraumaFlightPool);
                 TraumaFlightsUnlocked = true;
@@ -712,6 +769,7 @@ namespace ChiefComplaint.Sim.Engine
             {
                 p.Stability = 0;
                 p.Removed = true;
+                PatientsDied++;
                 observer?.OnPatientDied(this, p);
                 if (!p.Def.HasOwnDeathPenalty) SpendReputation(Config.DeathReputationPenalty, "death");
                 ExecuteTriggers(p, TriggerCondition.OnDeath);
@@ -1126,5 +1184,16 @@ namespace ChiefComplaint.Sim.Engine
                 (pile[i], pile[j]) = (pile[j], pile[i]);
             }
         }
+    }
+
+    /// <summary>One accreditation inspection: which criteria it failed (none = passed).</summary>
+    public sealed class InspectionResult
+    {
+        public int Number;
+        public int Shift;
+        // What the inspector saw, whatever the criteria.
+        public int Reputation, CodeBlue, UpgradedCards, Tier3Cards, CuresSinceLast, DeathsSinceLast;
+        public readonly List<string> Failed = new List<string>();
+        public bool Passed => Failed.Count == 0;
     }
 }

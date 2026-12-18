@@ -67,6 +67,8 @@ namespace ChiefComplaint.Sim.Stats
         public double DeathsInTriagePerRun, DeathsInWardPerRun;
         public double PagesPerRun, CardTreatmentsPerRun, ApOnPagesPerRun;
         public double TeamAssessmentsPerRun, SpawnsSkippedPerRun;
+        /// <summary>Per inspection number: runs that reached it, passed it, and how often each criterion failed.</summary>
+        public List<InspectionStats> Inspections = new List<InspectionStats>();
         public double IntakeReferralsPerRun, IntakeGenuineReferralsPerRun, IntakeFaultyAdmissionsPerRun, IntakeFaultsCaughtPerRun, ClaimsRejectedPerRun;
 
         public static BatchSummary From(string label, IReadOnlyList<RunRecord> runs, int shiftsToWin)
@@ -168,7 +170,29 @@ namespace ChiefComplaint.Sim.Stats
             s.IntakeFaultyAdmissionsPerRun = runs.Average(r => r.IntakeFaultyAdmissions);
             s.IntakeFaultsCaughtPerRun = runs.Average(r => r.IntakeFaultsCaught);
             s.ClaimsRejectedPerRun = runs.Average(r => r.ClaimsRejected);
+            foreach (var g in runs.SelectMany(r => r.Inspections).GroupBy(i => i.Number).OrderBy(g => g.Key))
+            {
+                var st = new InspectionStats { Number = g.Key, Shift = g.First().Shift, Reached = g.Count() / (double)n, Passed = g.Count(i => i.Passed) / (double)n };
+                st.Seen["Reputation"] = Percentiles.Of(g.Select(i => i.Reputation));
+                st.Seen["Code Blue"] = Percentiles.Of(g.Select(i => i.CodeBlue));
+                st.Seen["Tier 2+ cards"] = Percentiles.Of(g.Select(i => i.UpgradedCards));
+                st.Seen["Tier 3 cards"] = Percentiles.Of(g.Select(i => i.Tier3Cards));
+                st.Seen["Cures since last"] = Percentiles.Of(g.Select(i => i.CuresSinceLast));
+                st.Seen["Deaths since last"] = Percentiles.Of(g.Select(i => i.DeathsSinceLast));
+                foreach (string c in g.SelectMany(i => i.Failed).Distinct())
+                    st.FailRateByCriterion[c] = g.Count(i => i.Failed.Contains(c)) / (double)g.Count();
+                s.Inspections.Add(st);
+            }
             return s;
         }
+    }
+
+    public sealed class InspectionStats
+    {
+        public int Number, Shift;
+        public double Reached, Passed;   // share of all runs
+        public readonly Dictionary<string, double> FailRateByCriterion = new Dictionary<string, double>();   // share of inspections reached
+        /// <summary>What the inspector saw (p10 / p50 / p90 over the runs that reached it).</summary>
+        public readonly Dictionary<string, Percentiles> Seen = new Dictionary<string, Percentiles>();
     }
 }

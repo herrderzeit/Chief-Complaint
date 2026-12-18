@@ -44,6 +44,21 @@ namespace ChiefComplaint.Core
         /// <summary>Cards played this shift, in play order.</summary>
         public IReadOnlyList<ActionCardSO> OnShiftPile => onShiftPile;
 
+        /// <summary>Cards the player owns (draw, hand, discard and On Shift) at <paramref name="minTier"/> or higher.</summary>
+        public int CountOwnedCardsAtTier(int minTier)
+        {
+            return CountAtTier(drawPile, minTier) + CountAtTier(handData, minTier)
+                 + CountAtTier(discardPile, minTier) + CountAtTier(onShiftPile, minTier);
+        }
+
+        private static int CountAtTier(List<ActionCardSO> pile, int minTier)
+        {
+            int count = 0;
+            for (int i = 0; i < pile.Count; i++)
+                if (pile[i] != null && pile[i].powerTier >= minTier) count++;
+            return count;
+        }
+
         /// <summary>
         /// Builds and shuffles the draw pile and draws the opening hand.
         /// </summary>

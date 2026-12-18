@@ -53,15 +53,15 @@ namespace ChiefComplaint.Core
         private int currentShift = 1;
 
         [Header("Escalation Thresholds")]
-        [Tooltip("Total patients cured before the Ambulance pool is added to the active deck.")]
+        [Tooltip("Total patients cured before the Ambulance pool is added to the active deck (0 = by shift only).")]
         public int ambulanceCureThreshold = 3;
-        [Tooltip("Total patients cured before the Trauma Flight pool is added to the active deck.")]
+        [Tooltip("Total patients cured before the Trauma Flight pool is added to the active deck (0 = by shift only).")]
         public int traumaFlightCureThreshold = 8;
 
         [Tooltip("The Ambulance pool also unlocks when this shift starts, even without enough cures (0 = cures only).")]
         [SerializeField] private int ambulanceShiftThreshold = 5;
         [Tooltip("The Trauma Flight pool also unlocks when this shift starts, even without enough cures (0 = cures only).")]
-        [SerializeField] private int traumaFlightShiftThreshold = 10;
+        [SerializeField] private int traumaFlightShiftThreshold = 15;
 
         /// <summary>Shift at which Ambulances unlock even without enough cures (0 = cures only).</summary>
         public int AmbulanceShiftThreshold
@@ -306,7 +306,10 @@ namespace ChiefComplaint.Core
             bool ambulanceByShift = ambulanceShiftThreshold > 0 && currentShift >= ambulanceShiftThreshold;
             bool traumaByShift = traumaFlightShiftThreshold > 0 && currentShift >= traumaFlightShiftThreshold;
 
-            if ((patientsCured >= ambulanceCureThreshold || ambulanceByShift) && !ambulanceTriggered)
+            bool ambulanceByCures = ambulanceCureThreshold > 0 && patientsCured >= ambulanceCureThreshold;
+            bool traumaByCures = traumaFlightCureThreshold > 0 && patientsCured >= traumaFlightCureThreshold;
+
+            if ((ambulanceByCures || ambulanceByShift) && !ambulanceTriggered)
             {
                 GameLog.Info("WARNING: Ambulances are arriving! Adding Tier 2 patients.");
                 activePatientDeck.AddRange(ambulancePool);
@@ -314,7 +317,7 @@ namespace ChiefComplaint.Core
                 OnEscalationPhaseChanged?.Invoke("Ambulances");
             }
 
-            if ((patientsCured >= traumaFlightCureThreshold || traumaByShift) && !traumaTriggered)
+            if ((traumaByCures || traumaByShift) && !traumaTriggered)
             {
                 GameLog.Info("CRITICAL: Trauma Flights incoming! Adding Tier 3 patients.");
                 activePatientDeck.AddRange(traumaFlightPool);

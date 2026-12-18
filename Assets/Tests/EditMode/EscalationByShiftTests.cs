@@ -134,6 +134,78 @@ namespace ChiefComplaint.Tests.EditMode
             Assert.AreEqual(cures >= 8, TraumasInDeck, $"Trauma Flight pool in deck after {cures} cures.");
         }
 
+        // ------------------------------------------------------------------ cure threshold 0 = by shift only (Accreditation)
+
+        [TestCase(1, false, false, TestName = "ZeroCureThresholds_Shift1_ManyCures_NothingUnlocked")]
+        [TestCase(4, false, false, TestName = "ZeroCureThresholds_Shift4_ManyCures_NothingUnlocked")]
+        [TestCase(5, true, false, TestName = "ZeroCureThresholds_Shift5_AmbulancesOnly")]
+        [TestCase(14, true, false, TestName = "ZeroCureThresholds_Shift14_StillNoTraumaFlights")]
+        [TestCase(15, true, true, TestName = "ZeroCureThresholds_Shift15_TraumaFlightsUnlock")]
+        public void ZeroCureThresholds_UnlockByShiftOnly_NeverFromCures(int shift, bool expectAmbulance, bool expectTrauma)
+        {
+            pdm.ambulanceCureThreshold = 0;
+            pdm.traumaFlightCureThreshold = 0;
+            pdm.AmbulanceShiftThreshold = 5;
+            pdm.TraumaFlightShiftThreshold = 15;
+
+            Cure(20); // far more than any old cure threshold
+            for (int s = 1; s <= shift; s++) pdm.NotifyShiftStarted(s);
+
+            Assert.AreEqual(expectAmbulance, AmbulancesInDeck, $"Ambulance pool in deck at shift {shift} with 20 cures and cure threshold 0.");
+            Assert.AreEqual(expectTrauma, TraumasInDeck, $"Trauma Flight pool in deck at shift {shift} with 20 cures and cure threshold 0.");
+        }
+
+        [Test]
+        public void ZeroCureThresholds_CuringBeforeTheShift_DoesNotUnlock()
+        {
+            pdm.ambulanceCureThreshold = 0;
+            pdm.traumaFlightCureThreshold = 0;
+            pdm.AmbulanceShiftThreshold = 5;
+            pdm.TraumaFlightShiftThreshold = 15;
+            var raised = new List<string>();
+            pdm.OnEscalationPhaseChanged += raised.Add;
+
+            pdm.NotifyShiftStarted(2);
+            Cure(1); // 0 cures already met "0", which used to unlock straight away
+
+            Assert.AreEqual("Walk-Ins", pdm.GetEscalationPhase());
+            CollectionAssert.IsEmpty(raised, "A cure threshold of 0 must not announce any escalation.");
+        }
+
+        [Test]
+        public void ZeroCureThresholds_AndZeroShiftThresholds_NeverUnlock()
+        {
+            pdm.ambulanceCureThreshold = 0;
+            pdm.traumaFlightCureThreshold = 0;
+            pdm.AmbulanceShiftThreshold = 0;
+            pdm.TraumaFlightShiftThreshold = 0;
+
+            Cure(30);
+            pdm.NotifyShiftStarted(40);
+
+            Assert.IsFalse(AmbulancesInDeck);
+            Assert.IsFalse(TraumasInDeck);
+        }
+
+        [Test]
+        public void MixedThresholds_ANonZeroCureThresholdStillUnlocksByCures()
+        {
+            // Ambulances by shift only; Trauma Flights still by cures (or shift 15).
+            pdm.ambulanceCureThreshold = 0;
+            pdm.traumaFlightCureThreshold = 8;
+            pdm.AmbulanceShiftThreshold = 5;
+            pdm.TraumaFlightShiftThreshold = 15;
+
+            pdm.NotifyShiftStarted(2);
+            Cure(7);
+            Assert.IsFalse(AmbulancesInDeck, "Cure threshold 0: Ambulances wait for shift 5.");
+            Assert.IsFalse(TraumasInDeck, "7 cures is one short of 8.");
+
+            Cure(1);
+            Assert.IsTrue(TraumasInDeck, "The 8th cure still unlocks Trauma Flights.");
+            Assert.IsFalse(AmbulancesInDeck, "Cures never unlock a pool whose cure threshold is 0.");
+        }
+
         [Test]
         public void ComponentDefaults_MatchTheDecidedThresholds()
         {
@@ -144,7 +216,7 @@ namespace ChiefComplaint.Tests.EditMode
             Assert.AreEqual(3, fresh.ambulanceCureThreshold, "Ambulances unlock after 3 cures by default.");
             Assert.AreEqual(8, fresh.traumaFlightCureThreshold, "Trauma Flights unlock after 8 cures by default.");
             Assert.AreEqual(5, fresh.AmbulanceShiftThreshold, "Ambulances unlock at shift 5 by default.");
-            Assert.AreEqual(10, fresh.TraumaFlightShiftThreshold, "Trauma Flights unlock at shift 10 by default.");
+            Assert.AreEqual(15, fresh.TraumaFlightShiftThreshold, "Trauma Flights unlock at shift 15 by default.");
         }
 
         // ------------------------------------------------------------------ exactly once

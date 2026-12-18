@@ -76,6 +76,24 @@ namespace ChiefComplaint.Sim.Data
             }
             else data.Warnings.Add("GameManager not found in scene; using code defaults.");
 
+            // GameManager.accreditationRules: the Accreditation Inspection win condition (none = survive ShiftsToWin).
+            UnityRef accreditationRef = gameManager != null ? gameManager.GetRef("accreditationRules") : default;
+            UnityDoc accreditation = !accreditationRef.IsNull && accreditationRef.Guid.Length > 0 ? MainDoc(DocsFor(accreditationRef.Guid)) : null;
+            List<Dictionary<string, string>> inspections = accreditation != null ? accreditation.GetMapList("inspections") : null;
+            if (inspections != null && inspections.Count > 0)
+            {
+                string Column(string key) => string.Join(",", inspections.Select(i => i.TryGetValue(key, out string v) ? v.Trim() : "0"));
+                c.InspectionEveryNShifts = Math.Max(1, accreditation.GetInt("inspectionEveryNShifts", 5));
+                c.InspectionCount = inspections.Count;
+                c.InspectionMinReputation = Column("minReputation");
+                c.InspectionMaxCodeBlue = Column("maxCodeBlue");
+                c.InspectionMinUpgradedCards = Column("minUpgradedCards");
+                c.InspectionMinCuresSinceLast = Column("minCuresSinceLast");
+                c.InspectionMaxDeathsSinceLast = Column("maxDeathsSinceLast");
+                c.InspectionMinTier3Cards = "0";
+            }
+            else c.InspectionEveryNShifts = 0;
+
             if (patientDeck != null)
             {
                 c.AmbulanceCureThreshold = patientDeck.GetInt("ambulanceCureThreshold", c.AmbulanceCureThreshold);

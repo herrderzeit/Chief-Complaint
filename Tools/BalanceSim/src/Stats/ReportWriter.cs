@@ -74,6 +74,22 @@ namespace ChiefComplaint.Sim.Stats
                     sb.AppendLine("Final blow: " + string.Join(", ", b.LossCauses.OrderByDescending(kv => kv.Value).Select(kv => $"{kv.Key} {Pct(kv.Value / (double)b.Runs)}")) + ".");
                     sb.AppendLine();
                 }
+                if (b.Inspections.Count > 0)
+                {
+                    sb.AppendLine("| Inspection | Shift | Runs reaching it | Runs passing it | Pass rate when reached | Failed criteria (share of inspections) |");
+                    sb.AppendLine("|---|---|---|---|---|---|");
+                    foreach (InspectionStats i in b.Inspections)
+                        sb.AppendLine($"| {i.Number} | {i.Shift} | {Pct(i.Reached)} | {Pct(i.Passed)} | {Pct(i.Reached > 0 ? i.Passed / i.Reached : 0)} | " +
+                                      (i.FailRateByCriterion.Count == 0 ? "none" : string.Join(", ", i.FailRateByCriterion.OrderByDescending(kv => kv.Value).Select(kv => $"{kv.Key} {Pct(kv.Value)}"))) + " |");
+                    sb.AppendLine();
+                    sb.AppendLine("What the inspector saw, p10 / p50 / p90 over the runs that reached each inspection:");
+                    sb.AppendLine();
+                    sb.AppendLine("| Inspection | " + string.Join(" | ", b.Inspections[0].Seen.Keys) + " |");
+                    sb.AppendLine("|---|" + string.Concat(b.Inspections[0].Seen.Keys.Select(_ => "---|")));
+                    foreach (InspectionStats i in b.Inspections)
+                        sb.AppendLine($"| {i.Number} | " + string.Join(" | ", i.Seen.Values.Select(v => $"{F(v.P10, "0")} / {F(v.P50, "0")} / {F(v.P90, "0")}")) + " |");
+                    sb.AppendLine();
+                }
                 sb.AppendLine("Reputation by source, per run: " + string.Join(", ", b.ReputationBySourcePerRun.OrderBy(kv => kv.Value).Select(kv => $"{kv.Key} {(kv.Value >= 0 ? "+" : "")}{F(kv.Value)}")) + ".");
                 sb.AppendLine();
                 sb.AppendLine($"Deaths in Triage {F(b.DeathsInTriagePerRun, "0.00")} / in Ward {F(b.DeathsInWardPerRun, "0.00")} per run. " +

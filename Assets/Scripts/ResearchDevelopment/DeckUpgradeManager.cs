@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.Serialization;
 using UnityEngine.UI;
 using UnityEngine.EventSystems;
 using TMPro;
@@ -26,7 +25,7 @@ namespace ChiefComplaint.ResearchDevelopment
         public enum ResearchDevelopmentTab { Market, Upgrades, DeckView }
 
         [Header("Tab Containers")]
-        [FormerlySerializedAs("draftMarketContainer")] public GameObject marketTabContainer;
+        public GameObject marketTabContainer;
         public GameObject upgradesContainer;
         public GameObject deckViewContainer;
 

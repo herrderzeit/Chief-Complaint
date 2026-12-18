@@ -327,7 +327,7 @@ namespace ChiefComplaint.Sim.Tests
             Assert.Equal(15, c.MaxReputation);
             Assert.Equal(10, c.StartingFunding);
             Assert.Equal(5, c.AmbulanceShiftThreshold);
-            Assert.Equal(10, c.TraumaFlightShiftThreshold);
+            Assert.Equal(15, c.TraumaFlightShiftThreshold);
             Assert.Equal(2, c.PageCostTier1);
             Assert.Equal(3, c.PageCostTier2);
             Assert.Equal(3, c.PageCostTier3);
