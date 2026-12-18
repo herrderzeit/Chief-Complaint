@@ -58,9 +58,9 @@ namespace ChiefComplaint.Cards.Data
         public PatientTriggerCondition condition;
         [Tooltip("What happens to the player/game state?")]
         public PatientTriggerEffect effect;
-        [Tooltip("The amount of AP, Reputation, Stability, or Cards involved.")]
+        [Tooltip("The amount of AP, Reputation, Stability, or Cards involved. For Add Card To Discard/Hand, the number of cards added.")]
         public int effectValue;
-        [Tooltip("Optional: A specific card to generate (e.g. adding a Red Tape curse to the deck).")]
+        [Tooltip("Optional: a specific card for Add Card To Discard/Hand. Leave empty to add a random Red Tape card.")]
         public ActionCardSO cardReference;
     }
 

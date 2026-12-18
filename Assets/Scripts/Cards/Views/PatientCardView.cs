@@ -78,7 +78,34 @@ namespace ChiefComplaint.Cards.Views
         public TextMeshPro decayText;
         public TextMeshPro rewardText;
         public TextMeshPro tagsText;
+        [Tooltip("Lists the patient's triggers (e.g. \"On arrival: Red Tape card to your hand\"). Empty when the patient has none.")]
+        public TextMeshPro triggerText;
         public Transform subCardSpawnParent;
+
+        // The trigger text only changes with the patient, so it is built once per patient rather than every refresh.
+        private PatientCardSO triggerTextSource;
+
+        [Header("Arrival & Trigger Feedback")]
+        [Tooltip("Seconds a new patient takes to drop into its Triage slot.")]
+        [Min(0.01f)] public float arrivalDuration = 0.45f;
+        [Tooltip("How far above its slot (world units) a new patient starts its drop.")]
+        public float arrivalDropHeight = 1.2f;
+        [Tooltip("Seconds a trigger pulse lasts.")]
+        [Min(0.01f)] public float triggerPulseDuration = 0.4f;
+        [Tooltip("Peak card scale while a trigger pulses.")]
+        public float triggerPulseScale = 1.1f;
+        [Tooltip("Colour of the floating popup and the trigger text flash when a trigger fires.")]
+        public Color triggerFeedbackColour = new Color(1f, 0.62f, 0.35f);
+
+        /// <summary><c>true</c> while the card is still dropping into its Triage slot.</summary>
+        public bool IsArriving { get; private set; }
+        private Coroutine arrivalRoutine;
+        private Coroutine pulseRoutine;
+        private Vector3 arrivalTarget;
+        // The trigger text's own colour, read once so an interrupted flash can never leave it tinted.
+        private Color? triggerTextColour;
+        // Triggers that fire while the card is still arriving (OnSpawn) are shown once it has landed.
+        private readonly List<PatientTrigger> pendingTriggerFeedback = new List<PatientTrigger>();
 
         [Header("UI Feedback")]
         /// <summary>
@@ -622,6 +649,7 @@ namespace ChiefComplaint.Cards.Views
                 if (trigger.condition == condition)
                 {
                     GameLog.Info($"Trigger Executed: {patientData.patientName} [{condition}] -> {trigger.effect}");
+                    PlayTriggerFeedback(trigger);
                     // Gain/Lose triggers only move in their named direction: a negative value does nothing.
                     int amount = Mathf.Max(0, trigger.effectValue);
                     switch (trigger.effect)
@@ -650,10 +678,14 @@ namespace ChiefComplaint.Cards.Views
                             ApplyStabilisation(trigger.effectValue);
                             break;
                         case PatientTriggerEffect.AddCardToDiscard:
+                            // Effect Value is the number of cards added (a random Red Tape card each when no card is set).
                             if (DeckManager.Instance != null)
                             {
-                                if (trigger.cardReference != null) DeckManager.Instance.AddCardToDiscardPile(trigger.cardReference);
-                                else DeckManager.Instance.SpawnRandomRedTape(false);
+                                for (int i = 0; i < amount; i++)
+                                {
+                                    if (trigger.cardReference != null) DeckManager.Instance.AddCardToDiscardPile(trigger.cardReference);
+                                    else DeckManager.Instance.SpawnRandomRedTape(false);
+                                }
                             }
                             break;
                         case PatientTriggerEffect.DiscardCard:
@@ -662,8 +694,11 @@ namespace ChiefComplaint.Cards.Views
                         case PatientTriggerEffect.AddCardToHand:
                             if (DeckManager.Instance != null)
                             {
-                                if (trigger.cardReference != null) DeckManager.Instance.AddCardToHand(trigger.cardReference);
-                                else DeckManager.Instance.SpawnRandomRedTape(true);
+                                for (int i = 0; i < amount; i++)
+                                {
+                                    if (trigger.cardReference != null) DeckManager.Instance.AddCardToHand(trigger.cardReference);
+                                    else DeckManager.Instance.SpawnRandomRedTape(true);
+                                }
                             }
                             break;
                     }
@@ -818,6 +853,12 @@ namespace ChiefComplaint.Cards.Views
                 tagsText.text = string.Join(" ", tagStrings);
             }
 
+            if (triggerText != null && patientData != null && triggerTextSource != patientData)
+            {
+                triggerTextSource = patientData;
+                triggerText.text = PatientTriggerText.Describe(patientData.triggers);
+            }
+
             if (triageIcon != null && patientData != null)
             {
                 triageIcon.color = GetTriageColor(patientData.triageLevel);
@@ -937,6 +978,7 @@ namespace ChiefComplaint.Cards.Views
 
             ghostInstance = Instantiate(gameObject, assignedWardSlot.position, Quaternion.identity, assignedWardSlot);
             ghostInstance.transform.localPosition = Vector3.zero;
+            ghostInstance.transform.localScale = Vector3.one; // never copy a mid-pulse scale
 
             // Freeze the ghost by removing interactive scripts.
             DraggablePatient dragScript = ghostInstance.GetComponent<DraggablePatient>();
@@ -977,6 +1019,139 @@ namespace ChiefComplaint.Cards.Views
                 Destroy(ghostInstance);
                 ghostInstance = null;
             }
+        }
+
+        // -------------------------------------------------------------------------
+        // Arrival & trigger feedback (presentation only: game state never waits on these)
+        // -------------------------------------------------------------------------
+
+        /// <summary>
+        /// Marks the card as arriving, so trigger feedback raised while it is set up (its OnSpawn triggers) waits until
+        /// it has landed. Call before <see cref="InitialiseCard"/>, then <see cref="PlayArrival"/> once it is laid out.
+        /// Moves nothing: the card must be laid out at full scale, or its symptom sub-cards land in the wrong places.
+        /// </summary>
+        public void BeginArrival()
+        {
+            if (!Application.isPlaying || !isActiveAndEnabled) return;
+            FinishArrival();
+            arrivalTarget = transform.localPosition;
+            IsArriving = true;
+        }
+
+        /// <summary>
+        /// Drops the card into its current local position from <see cref="arrivalDropHeight"/> above, popping its scale
+        /// up from nothing. Call after <see cref="InitialiseCard"/>, with the card parented to its Triage slot.
+        /// <paramref name="delay"/> staggers patients arriving together; the card stays hidden until its turn.
+        /// </summary>
+        public void PlayArrival(float delay = 0f)
+        {
+            if (!Application.isPlaying || !isActiveAndEnabled) return;
+            if (!IsArriving) BeginArrival();
+            if (arrivalRoutine != null) StopCoroutine(arrivalRoutine);
+            arrivalTarget = transform.localPosition;
+            arrivalRoutine = StartCoroutine(ArrivalRoutine(Mathf.Max(0f, delay)));
+        }
+
+        /// <summary>Snaps an arriving card to its slot at once (e.g. when the player grabs it mid-drop).</summary>
+        public void FinishArrival()
+        {
+            if (!IsArriving) return;
+            if (arrivalRoutine != null) StopCoroutine(arrivalRoutine);
+            arrivalRoutine = null;
+            transform.localPosition = arrivalTarget;
+            transform.localScale = Vector3.one;
+            IsArriving = false;
+            FlushPendingTriggerFeedback();
+        }
+
+        private System.Collections.IEnumerator ArrivalRoutine(float delay)
+        {
+            Vector3 start = arrivalTarget + Vector3.up * arrivalDropHeight;
+            transform.localPosition = start;
+            transform.localScale = Vector3.zero;
+
+            for (float t = 0f; t < delay; t += Time.deltaTime) yield return null;
+
+            for (float t = 0f; t < arrivalDuration; t += Time.deltaTime)
+            {
+                float k = t / arrivalDuration;
+                transform.localPosition = Vector3.LerpUnclamped(start, arrivalTarget, EaseOutCubic(k));
+                transform.localScale = Vector3.one * EaseOutBack(k);
+                yield return null;
+            }
+
+            arrivalRoutine = null;
+            FinishArrival();
+        }
+
+        /// <summary>Pulses the card, flashes its trigger text and floats the effect above it.</summary>
+        private void PlayTriggerFeedback(PatientTrigger trigger)
+        {
+            if (!Application.isPlaying) return;
+            if (IsArriving) { pendingTriggerFeedback.Add(trigger); return; }
+
+            // The popup is screen-space, so it still shows when the trigger removes the card (death, discharge).
+            string effect = PatientTriggerText.Effect(trigger);
+            if (effect.Length > 0) GameFeedback.ShowAt(effect, transform.position + Vector3.up * 1.2f, triggerFeedbackColour);
+
+            if (!isActiveAndEnabled || isRemoved) return;
+            if (pulseRoutine != null) StopCoroutine(pulseRoutine);
+            pulseRoutine = StartCoroutine(TriggerPulseRoutine());
+        }
+
+        private void FlushPendingTriggerFeedback()
+        {
+            if (pendingTriggerFeedback.Count == 0) return;
+            foreach (PatientTrigger trigger in pendingTriggerFeedback) PlayTriggerFeedback(trigger);
+            pendingTriggerFeedback.Clear();
+        }
+
+        private System.Collections.IEnumerator TriggerPulseRoutine()
+        {
+            Color textBase = TriggerTextColour;
+            for (float t = 0f; t < triggerPulseDuration; t += Time.deltaTime)
+            {
+                // 0 -> 1 -> 0 over the pulse.
+                float wave = Mathf.Sin(t / triggerPulseDuration * Mathf.PI);
+                transform.localScale = Vector3.one * Mathf.Lerp(1f, triggerPulseScale, wave);
+                if (triggerText != null) triggerText.color = Color.Lerp(textBase, Color.white, wave);
+                yield return null;
+            }
+            transform.localScale = Vector3.one;
+            if (triggerText != null) triggerText.color = textBase;
+            pulseRoutine = null;
+        }
+
+        // Releasing a card to the pool deactivates it, which stops its coroutines mid-way: tidy up after them.
+        private void OnDisable() => ResetFeedbackState();
+
+        /// <summary>Clears any half-played animation so a pooled card comes back at rest.</summary>
+        private void ResetFeedbackState()
+        {
+            arrivalRoutine = null;
+            pulseRoutine = null;
+            IsArriving = false;
+            pendingTriggerFeedback.Clear();
+            transform.localScale = Vector3.one;
+            if (triggerText != null) triggerText.color = TriggerTextColour;
+        }
+
+        private Color TriggerTextColour
+        {
+            get
+            {
+                if (triggerTextColour == null) triggerTextColour = triggerText != null ? triggerText.color : Color.white;
+                return triggerTextColour.Value;
+            }
+        }
+
+        private static float EaseOutCubic(float k) { float u = 1f - k; return 1f - u * u * u; }
+
+        private static float EaseOutBack(float k)
+        {
+            const float c1 = 1.70158f, c3 = c1 + 1f;
+            float u = k - 1f;
+            return 1f + c3 * u * u * u + c1 * u * u;
         }
 
         private void OnDestroy()

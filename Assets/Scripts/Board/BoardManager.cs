@@ -33,6 +33,11 @@ namespace ChiefComplaint.Board
         /// </summary>
         private readonly List<PatientCardView> activePatients = new List<PatientCardView>();
 
+        [Tooltip("Seconds between patients that arrive in Triage together (e.g. the opening patients), so they drop in one by one.")]
+        [Min(0f)] [SerializeField] private float arrivalStagger = 0.15f;
+        private int lastArrivalFrame = -1;
+        private int arrivalsThisFrame;
+
         /// <summary>
         /// Read-only registry of live patients. Prefer this over <c>FindObjectsByType</c>,
         /// which allocates and scans the whole scene.
@@ -172,7 +177,12 @@ namespace ChiefComplaint.Board
             view.OnStabilityChanged += HandleStabilityChanged;
 
             HandoverKind handover = PatientDeckManager.Instance.RollHandover(randomPatient);
+            // Marked as arriving first so its OnSpawn trigger effects play once it has landed; the drop itself starts
+            // after InitialiseCard, which must lay the symptom sub-cards out at full scale.
+            view.BeginArrival();
             view.InitialiseCard(randomPatient, drawnSymptoms, drawnTiers, null, handover); // Prefab logic handled in BoardView
+            if (Time.frameCount != lastArrivalFrame) { lastArrivalFrame = Time.frameCount; arrivalsThisFrame = 0; }
+            view.PlayArrival(arrivalsThisFrame++ * arrivalStagger);
 
             // A new arrival may already be critical, so refresh the Code Blue count straight away.
             NotifyCodeBlueStatus();

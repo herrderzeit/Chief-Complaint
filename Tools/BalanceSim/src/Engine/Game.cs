@@ -797,8 +797,12 @@ namespace ChiefComplaint.Sim.Engine
                     case TriggerEffect.DrawCard: DrawCards(Math.Max(0, t.Value)); break;
                     case TriggerEffect.ChangeStability: ApplyStabilisation(p, t.Value); break;
                     case TriggerEffect.AddCardToDiscard:
-                        if (t.CardReference != null) DiscardPile.Add(t.CardReference);
-                        else SpawnRandomRedTape(false);
+                        // Effect Value is the number of cards added (PatientCardView.ExecuteTriggers).
+                        for (int i = 0; i < Math.Max(0, t.Value); i++)
+                        {
+                            if (t.CardReference != null) DiscardPile.Add(t.CardReference);
+                            else SpawnRandomRedTape(false);
+                        }
                         break;
                     case TriggerEffect.DiscardCard:
                         for (int i = 0; i < t.Value && Hand.Count > 0; i++)
@@ -809,8 +813,11 @@ namespace ChiefComplaint.Sim.Engine
                         }
                         break;
                     case TriggerEffect.AddCardToHand:
-                        if (t.CardReference != null) Hand.Add(t.CardReference);
-                        else SpawnRandomRedTape(true);
+                        for (int i = 0; i < Math.Max(0, t.Value); i++)
+                        {
+                            if (t.CardReference != null) Hand.Add(t.CardReference);
+                            else SpawnRandomRedTape(true);
+                        }
                         break;
                 }
             }

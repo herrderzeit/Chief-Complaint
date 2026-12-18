@@ -105,6 +105,9 @@ namespace ChiefComplaint.Cards.Interaction
                 return;
             }
 
+            // Grabbing a patient that is still dropping into Triage lands it first, so it snaps back to its slot.
+            if (patientView != null) patientView.FinishArrival();
+
             isDragging = true;
             originalPosition = transform.position;
             offset = transform.position - GetMouseWorldPosition();
