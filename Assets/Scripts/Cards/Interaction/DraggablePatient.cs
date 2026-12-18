@@ -19,7 +19,6 @@ namespace ChiefComplaint.Cards.Interaction
     /// managing ward reservations and the ghost-in-ward mechanic for department visits.
     /// </summary>
     [RequireComponent(typeof(PatientCardView))]
-    [UnityEngine.Scripting.APIUpdating.MovedFrom(true, null, null, null)]
     // Statics are reset by ResetStatics.
     [NoAutoStaticsCleanup]
     public class DraggablePatient : MonoBehaviour, IBoardPointerHandler

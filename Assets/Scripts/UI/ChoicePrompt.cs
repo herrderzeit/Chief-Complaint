@@ -18,7 +18,6 @@ namespace ChiefComplaint.UI
     /// Lightweight runtime-built popup that asks the player to pick between two options
     /// (e.g. "Gain 2 Rep" or "Gain 1 AP"). Builds its own overlay canvas on first use.
     /// </summary>
-    [UnityEngine.Scripting.APIUpdating.MovedFrom(true, null, null, null)]
     // Clears the instance on entering play mode.
     [AutoStaticsCleanup]
     public partial class ChoicePrompt : MonoBehaviour

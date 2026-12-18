@@ -6,7 +6,6 @@ using ChiefComplaint.ResearchDevelopment;
 
 namespace ChiefComplaint.Editor.Tools
 {
-    [UnityEngine.Scripting.APIUpdating.MovedFrom(true, null, null, null)]
     public class AutoFixMarketPool
     {
         /// <summary>

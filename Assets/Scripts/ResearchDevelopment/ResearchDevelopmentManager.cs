@@ -20,7 +20,6 @@ namespace ChiefComplaint.ResearchDevelopment
     /// Prices come from <see cref="ActionCardSO.CalculateMarketPrice"/>. Bought copies wait in a cart (Funding
     /// already spent, refundable) and join the discard pile when the next shift starts.
     /// </summary>
-    [UnityEngine.Scripting.APIUpdating.MovedFrom(true, null, null, null)]
     public class ResearchDevelopmentManager : MonoBehaviour
     {
         [Header("UI References")]

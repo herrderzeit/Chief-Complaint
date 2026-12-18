@@ -12,7 +12,6 @@ using ChiefComplaint.Utils;
 
 namespace ChiefComplaint.Editor.Tools
 {
-    [UnityEngine.Scripting.APIUpdating.MovedFrom(true, null, null, null)]
     public class ActionCardUpdater
     {
         [MenuItem("Chief Complaint/Data Tools/Update All Action Cards Rules Text")]

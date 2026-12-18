@@ -22,7 +22,6 @@ namespace ChiefComplaint.Cards.Interaction
     ///   <item><description>Snap back to original position if no valid target was found.</description></item>
     /// </list>
     /// </summary>
-    [UnityEngine.Scripting.APIUpdating.MovedFrom(true, null, null, null)]
     // Clears the static drag and play events on entering play mode, so handlers from the last session can't fire.
     [AutoStaticsCleanup]
     public partial class DraggableCard : MonoBehaviour, IBoardPointerHandler

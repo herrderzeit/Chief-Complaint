@@ -18,7 +18,6 @@ namespace ChiefComplaint.UI
     /// The GameObject destroys itself automatically when the animation completes.
     /// </summary>
     [RequireComponent(typeof(CanvasGroup))]
-    [UnityEngine.Scripting.APIUpdating.MovedFrom(true, null, null, null)]
     public class NotificationView : MonoBehaviour
     {
         public TextMeshProUGUI messageText;

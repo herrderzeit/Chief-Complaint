@@ -15,7 +15,6 @@ namespace ChiefComplaint.Core
     /// Manages the player's action-card deck: draw pile, hand, and discard pile.
     /// Visuals have been moved to HandView.
     /// </summary>
-    [UnityEngine.Scripting.APIUpdating.MovedFrom(true, null, null, null)]
     public class DeckManager : Singleton<DeckManager>
     {
         [Header("Card Setup")]

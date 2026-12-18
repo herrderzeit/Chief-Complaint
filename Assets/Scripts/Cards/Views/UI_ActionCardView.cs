@@ -15,7 +15,6 @@ namespace ChiefComplaint.Cards.Views
     /// Presentation layer for a single action card in the UI Canvas (e.g. R&amp;D panel).
     /// Uses TextMeshProUGUI instead of World Space TextMeshPro.
     /// </summary>
-    [UnityEngine.Scripting.APIUpdating.MovedFrom(true, null, null, null)]
     public class UI_ActionCardView : MonoBehaviour
     {
         public ActionCardSO currentCardData;

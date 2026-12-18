@@ -18,7 +18,6 @@ namespace ChiefComplaint.UI
     /// team in is slower than having a prepared order.
     /// </summary>
     [RequireComponent(typeof(Collider2D))]
-    [UnityEngine.Scripting.APIUpdating.MovedFrom(true, null, null, null)]
     public class DepartmentFallbackButton : MonoBehaviour, IBoardPointerHandler
     {
         public DepartmentSlot departmentSlot;

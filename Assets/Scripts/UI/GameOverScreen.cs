@@ -21,7 +21,6 @@ namespace ChiefComplaint.UI
     /// The Restart button reloads the active scene for a fresh run.
     /// </summary>
     [RequireComponent(typeof(CanvasGroup))]
-    [UnityEngine.Scripting.APIUpdating.MovedFrom(true, null, null, null)]
     public class GameOverScreen : MonoBehaviour
     {
         [Header("Stats Display")]

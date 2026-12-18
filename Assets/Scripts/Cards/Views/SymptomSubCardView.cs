@@ -19,7 +19,6 @@ namespace ChiefComplaint.Cards.Views
     /// that temporarily unparents the card and renders it over everything else on screen.
     /// Smoothly animates both scale and world position each frame.
     /// </summary>
-    [UnityEngine.Scripting.APIUpdating.MovedFrom(true, null, null, null)]
     // Statics are reset by ResetStatics.
     [NoAutoStaticsCleanup]
     public class SymptomSubCardView : MonoBehaviour, IBoardPointerHandler

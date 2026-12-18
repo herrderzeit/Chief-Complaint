@@ -11,7 +11,6 @@ using ChiefComplaint.Utils;
 
 namespace ChiefComplaint.Core
 {
-    [UnityEngine.Scripting.APIUpdating.MovedFrom(true, null, null, null)]
     public struct GeneratedSymptom
     {
         public SymptomCardSO Card;
@@ -23,7 +22,6 @@ namespace ChiefComplaint.Core
     /// and the four specialty symptom decks. Handles patient drawing, symptom generation,
     /// and the progression triggers that introduce harder patients as the run advances.
     /// </summary>
-    [UnityEngine.Scripting.APIUpdating.MovedFrom(true, null, null, null)]
     public class PatientDeckManager : Singleton<PatientDeckManager>
     {
         [Header("Patient Pools (Escalation)")]
