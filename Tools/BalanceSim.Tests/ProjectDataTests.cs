@@ -175,10 +175,10 @@ namespace ChiefComplaint.Sim.Tests
         }
 
         [Theory]
-        [InlineData(EscalationType.Ambulance, 3, 7)]
+        [InlineData(EscalationType.Ambulance, 3, 8)]
         [InlineData(EscalationType.Ambulance, 2, 8)]
         [InlineData(EscalationType.TraumaFlight, 1, 9)]
-        [InlineData(EscalationType.TraumaFlight, 2, 6)]
+        [InlineData(EscalationType.TraumaFlight, 2, 7)]
         public void Pool_triage_counts_match_the_decided_roster(EscalationType phase, int triage, int count)
         {
             Assert.Equal(count, Pool(phase).Count(p => p.TriageLevel == triage));

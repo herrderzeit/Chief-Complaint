@@ -21,10 +21,9 @@ MonoBehaviour:
   - Critical
   escalationPhase: 2
   triageLevel: 1
-  incomingCategories: 000000000000000002000000i
+  incomingCategories: 000000000200000002000000i
   startingStability: 7
   stabilityDecayPerTurn: 3
-  arrivesWithHandover: 1
   reputationReward: 3
   triggers:
   - condition: 2

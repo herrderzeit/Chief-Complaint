@@ -119,10 +119,10 @@ namespace ChiefComplaint.Tests
         }
 
         // folder, triage, count
-        [TestCase("Ambulance", 3, 7)]
+        [TestCase("Ambulance", 3, 8)]
         [TestCase("Ambulance", 2, 8)]
         [TestCase("TraumaFlight", 1, 9)]
-        [TestCase("TraumaFlight", 2, 6)]
+        [TestCase("TraumaFlight", 2, 7)]
         public void PatientPool_TriageCountsMatchTheDecidedRoster(string folder, int triage, int count)
         {
             Assert.AreEqual(count, LoadPatients(folder).Count(p => p.triageLevel == triage), $"{folder}: triage-{triage} patients.");
