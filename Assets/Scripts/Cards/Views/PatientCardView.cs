@@ -17,7 +17,6 @@ namespace ChiefComplaint.Cards.Views
     /// Manages stability, diagnosis progression, symptom sub-cards, the highlight outline,
     /// and the ghost-in-ward mechanic used when a patient visits a specialty department.
     /// </summary>
-    [UnityEngine.Scripting.APIUpdating.MovedFrom(true, null, null, null)]
     public class PatientCardView : MonoBehaviour
     {
         [Header("Assigned Data")]

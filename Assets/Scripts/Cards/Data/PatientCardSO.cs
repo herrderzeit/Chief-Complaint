@@ -12,7 +12,6 @@ using ChiefComplaint.Utils;
 namespace ChiefComplaint.Cards.Data
 {
     /// <summary>Defines the four specialty medical categories that symptoms and departments map to.</summary>
-    [UnityEngine.Scripting.APIUpdating.MovedFrom(true, null, null, null)]
     public enum SymptomCategory
     {
         Trauma,
@@ -21,7 +20,6 @@ namespace ChiefComplaint.Cards.Data
         Internal
     }
 
-    [UnityEngine.Scripting.APIUpdating.MovedFrom(true, null, null, null)]
     public enum EscalationType
     {
         WalkIn,
@@ -29,7 +27,6 @@ namespace ChiefComplaint.Cards.Data
         TraumaFlight
     }
 
-    [UnityEngine.Scripting.APIUpdating.MovedFrom(true, null, null, null)]
     public enum PatientTriggerCondition
     {
         None,
@@ -40,7 +37,6 @@ namespace ChiefComplaint.Cards.Data
         OnTurnEnd
     }
 
-    [UnityEngine.Scripting.APIUpdating.MovedFrom(true, null, null, null)]
     public enum PatientTriggerEffect
     {
         None,
@@ -56,7 +52,6 @@ namespace ChiefComplaint.Cards.Data
     }
 
     [System.Serializable]
-    [UnityEngine.Scripting.APIUpdating.MovedFrom(true, null, null, null)]
     public struct PatientTrigger
     {
         [Tooltip("When does this trigger happen?")]
@@ -75,7 +70,6 @@ namespace ChiefComplaint.Cards.Data
     /// and the Reputation reward on successful discharge.
     /// </summary>
     [CreateAssetMenu(fileName = "New Patient", menuName = "Chief Complaint/Patient Card")]
-    [UnityEngine.Scripting.APIUpdating.MovedFrom(true, null, null, null)]
     public class PatientCardSO : ScriptableObject
     {
         [Header("Biography & Presentation")]

@@ -6,6 +6,7 @@ using ChiefComplaint.Board;
 using ChiefComplaint.Cards.Data;
 using ChiefComplaint.Cards.Views;
 using ChiefComplaint.Core;
+using Unity.Scripting.LifecycleManagement;
 
 namespace ChiefComplaint.UI
 {
@@ -16,6 +17,8 @@ namespace ChiefComplaint.UI
     /// outside the card; one label per pooled card, kept in step with <see cref="PatientCardView.Handover"/>.
     /// Builds itself at runtime and bootstraps on every scene load, so no scene or prefab edits are needed.
     /// </summary>
+    // Statics are reset by ResetStatics; the white sprite is a lazily rebuilt cache.
+    [NoAutoStaticsCleanup]
     public class HandoverBadge : MonoBehaviour
     {
         // Card space: the card spans x ±1.6, y ±2.1. The triage circle reaches y 1.85, the name box's top is

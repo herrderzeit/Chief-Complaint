@@ -16,7 +16,6 @@ namespace ChiefComplaint.Board
     /// Responsible for spawning patients, advancing turn decay, and resetting
     /// department zone availability at the start of each shift.
     /// </summary>
-    [UnityEngine.Scripting.APIUpdating.MovedFrom(true, null, null, null)]
     public class BoardManager : MonoBehaviour
     {
         /// <summary>Raised with the number of patients currently in critical condition (Code Blue).</summary>

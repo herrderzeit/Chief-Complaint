@@ -15,7 +15,6 @@ namespace ChiefComplaint.Cards.Data
     /// Severity tiers for symptoms. Determines which treatment cards can cure a symptom
     /// and which specialty department is required.
     /// </summary>
-    [UnityEngine.Scripting.APIUpdating.MovedFrom(true, null, null, null)]
     public enum SymptomTier
     {
         None  = 0,
@@ -30,7 +29,6 @@ namespace ChiefComplaint.Cards.Data
     /// progression of one symptom (e.g. Minor Chest Pain → Acute MI → STEMI).
     /// </summary>
     [CreateAssetMenu(fileName = "New Symptom", menuName = "Chief Complaint/Symptom Card")]
-    [UnityEngine.Scripting.APIUpdating.MovedFrom(true, null, null, null)]
     public class SymptomCardSO : ScriptableObject
     {
         [Header("Deck Assignment")]

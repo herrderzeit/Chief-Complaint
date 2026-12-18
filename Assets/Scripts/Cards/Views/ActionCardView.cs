@@ -16,7 +16,6 @@ namespace ChiefComplaint.Cards.Views
     /// Binds an <see cref="ActionCardSO"/> to the card's TextMeshPro labels and
     /// manages the highlight outline used during drag-and-drop targeting.
     /// </summary>
-    [UnityEngine.Scripting.APIUpdating.MovedFrom(true, null, null, null)]
     public class ActionCardView : MonoBehaviour
     {
         public ActionCardSO currentCardData;

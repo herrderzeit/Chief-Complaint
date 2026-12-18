@@ -21,10 +21,8 @@ namespace ChiefComplaint.ResearchDevelopment
     /// 2. Upgrades (Upgrade starter cards)
     /// 3. Deck View (View all cards in your deck)
     /// </summary>
-    [UnityEngine.Scripting.APIUpdating.MovedFrom(true, null, null, null)]
     public class DeckUpgradeManager : MonoBehaviour
     {
-    [UnityEngine.Scripting.APIUpdating.MovedFrom(true, null, null, null)]
         public enum ResearchDevelopmentTab { Market, Upgrades, DeckView }
 
         [Header("Tab Containers")]
@@ -407,7 +405,6 @@ namespace ChiefComplaint.ResearchDevelopment
     }
 
     // Custom hover component that DOES NOT block scroll events
-    [UnityEngine.Scripting.APIUpdating.MovedFrom(true, null, null, null)]
     public class HoverRelay : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
     {
         public System.Action<PointerEventData> OnEnter;

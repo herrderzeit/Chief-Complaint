@@ -16,7 +16,6 @@ namespace ChiefComplaint.Editor.Inspectors
     using UnityEngine.UI;
     using TMPro;
 
-    [UnityEngine.Scripting.APIUpdating.MovedFrom(true, null, null, null)]
     public class UICardGenerator : EditorWindow
     {
         private const float CardW = 300f;

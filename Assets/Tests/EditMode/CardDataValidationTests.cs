@@ -7,6 +7,7 @@ using NUnit.Framework;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine.SceneManagement;
+using Unity.Scripting.LifecycleManagement;
 
 namespace ChiefComplaint.Tests
 {
@@ -16,6 +17,8 @@ namespace ChiefComplaint.Tests
     /// </summary>
     [TestFixture]
     [Category("Data")]
+    // The only static is constant expected data.
+    [NoAutoStaticsCleanup]
     public class CardDataValidationTests
     {
         private const int MaxSymptomsPerPatient = 3;

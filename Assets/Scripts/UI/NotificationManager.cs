@@ -16,7 +16,6 @@ namespace ChiefComplaint.UI
     /// Singleton factory for spawning floating text notifications. Delegates
     /// animation and lifecycle to <see cref="NotificationView"/> on each instantiated prefab.
     /// </summary>
-    [UnityEngine.Scripting.APIUpdating.MovedFrom(true, null, null, null)]
     public class NotificationManager : Singleton<NotificationManager>
     {
         [Header("Setup")]

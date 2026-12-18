@@ -15,7 +15,6 @@ namespace ChiefComplaint.Board
     /// Tracks availability for the current shift and swaps the indicator light sprite
     /// between an active "IN USE" state and an idle state.
     /// </summary>
-    [UnityEngine.Scripting.APIUpdating.MovedFrom(true, null, null, null)]
     public class DepartmentSlot : MonoBehaviour
     {
         [Header("Visual References")]

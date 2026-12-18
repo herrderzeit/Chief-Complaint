@@ -1,5 +1,6 @@
 using UnityEngine;
 using ChiefComplaint.Utils;
+using Unity.Scripting.LifecycleManagement;
 
 namespace ChiefComplaint.Cards.Interaction
 {
@@ -29,6 +30,8 @@ namespace ChiefComplaint.Cards.Interaction
     /// Created automatically; no scene setup needed.
     /// </summary>
     [DefaultExecutionOrder(-100)]
+    // The only static is a scratch list for GetComponents, refilled on every use.
+    [NoAutoStaticsCleanup]
     public class BoardPointer : MonoBehaviour
     {
         private GameObject hovered;

@@ -13,7 +13,6 @@ using ChiefComplaint.Utils;
 namespace ChiefComplaint.Core
 {
     /// <summary>Top-level phases of a run. Input handlers use this to know when the board is interactive.</summary>
-    [UnityEngine.Scripting.APIUpdating.MovedFrom(true, null, null, null)]
     public enum GamePhase
     {
         /// <summary>The player is working a shift: cards and patients can be dragged.</summary>
@@ -32,7 +31,6 @@ namespace ChiefComplaint.Core
     /// Central game orchestrator. Owns the AP and Reputation economy, drives the
     /// shift loop, and delegates board/R&amp;D control to its sub-managers.
     /// </summary>
-    [UnityEngine.Scripting.APIUpdating.MovedFrom(true, null, null, null)]
     public class GameManager : Singleton<GameManager>
     {
         /// <summary>PlayerPrefs key set once the player has completed or skipped the tutorial.</summary>

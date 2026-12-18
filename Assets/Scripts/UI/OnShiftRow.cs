@@ -9,6 +9,7 @@ using ChiefComplaint.Cards.Interaction;
 using ChiefComplaint.Cards.Views;
 using ChiefComplaint.Core;
 using ChiefComplaint.Utils;
+using Unity.Scripting.LifecycleManagement;
 
 namespace ChiefComplaint.UI
 {
@@ -19,6 +20,8 @@ namespace ChiefComplaint.UI
     /// the assessment. At End Shift the tokens fly to the discard counter (<see cref="ClockOffSeconds"/> tells the shift
     /// report how long to wait). Builds itself at runtime and bootstraps on every scene load, so no scene edits are needed.
     /// </summary>
+    // Statics are reset by ResetStatics; the white sprite is a lazily rebuilt cache.
+    [NoAutoStaticsCleanup]
     public class OnShiftRow : MonoBehaviour
     {
         // World layout (camera ortho size 8 at the origin). The Ward backdrop ends at y -4.17 and the resting hand's

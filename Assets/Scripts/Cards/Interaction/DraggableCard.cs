@@ -8,6 +8,7 @@ using ChiefComplaint.Core;
 using ChiefComplaint.ResearchDevelopment;
 using ChiefComplaint.UI;
 using ChiefComplaint.Utils;
+using Unity.Scripting.LifecycleManagement;
 
 namespace ChiefComplaint.Cards.Interaction
 {
@@ -21,8 +22,9 @@ namespace ChiefComplaint.Cards.Interaction
     ///   <item><description>Snap back to original position if no valid target was found.</description></item>
     /// </list>
     /// </summary>
-    [UnityEngine.Scripting.APIUpdating.MovedFrom(true, null, null, null)]
-    public class DraggableCard : MonoBehaviour, IBoardPointerHandler
+    // Clears the static drag and play events on entering play mode, so handlers from the last session can't fire.
+    [AutoStaticsCleanup]
+    public partial class DraggableCard : MonoBehaviour, IBoardPointerHandler
     {
         public static event System.Action<ActionCardSO> OnCardDragStarted;
         public static event System.Action OnCardDragEnded;

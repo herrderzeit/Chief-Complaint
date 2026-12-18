@@ -15,7 +15,6 @@ namespace ChiefComplaint.UI
     /// Dedicated UI controller for the main game HUD. 
     /// Subscribes to events from the GameManager and other logic systems to display data.
     /// </summary>
-    [UnityEngine.Scripting.APIUpdating.MovedFrom(true, null, null, null)]
     public class MainHUD : MonoBehaviour
     {
         [Header("Economy UI")]

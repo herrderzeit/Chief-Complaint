@@ -13,7 +13,6 @@ using ChiefComplaint.Utils;
 
 namespace ChiefComplaint.Editor.Inspectors
 {
-    [UnityEngine.Scripting.APIUpdating.MovedFrom(true, null, null, null)]
     public class CardBalanceViewer : EditorWindow
     {
         private List<ActionCardSO> allCards = new List<ActionCardSO>();

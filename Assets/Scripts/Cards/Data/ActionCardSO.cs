@@ -39,7 +39,6 @@ namespace ChiefComplaint.Cards.Data
     /// Runtime mutable state (e.g. which pile the card is in) lives in <see cref="DeckManager"/>.
     /// </summary>
     [CreateAssetMenu(fileName = "New Action Card", menuName = "Chief Complaint/Action Card")]
-    [UnityEngine.Scripting.APIUpdating.MovedFrom(true, null, null, null)]
     public class ActionCardSO : ScriptableObject
     {
         [Header("Card Identity")]

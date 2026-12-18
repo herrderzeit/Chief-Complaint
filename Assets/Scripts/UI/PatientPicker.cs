@@ -4,6 +4,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 using ChiefComplaint.Cards.Views;
+using Unity.Scripting.LifecycleManagement;
 
 namespace ChiefComplaint.UI
 {
@@ -11,6 +12,8 @@ namespace ChiefComplaint.UI
     /// Asks the player to click one of a set of highlighted patients (e.g. for Team Assessment).
     /// Shows a banner with a Skip button; the rest of the board is locked until a patient is picked or skipped.
     /// </summary>
+    // Statics are reset by ResetStatics.
+    [NoAutoStaticsCleanup]
     public class PatientPicker : MonoBehaviour
     {
         private static PatientPicker instance;

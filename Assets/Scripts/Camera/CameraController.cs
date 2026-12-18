@@ -16,7 +16,6 @@ namespace ChiefComplaint.Cameras
     /// Triggered by holding the Gameplay "Zoom" action (right mouse button or Z by default; rebind it in the
     /// Input Actions Editor).
     /// </summary>
-    [UnityEngine.Scripting.APIUpdating.MovedFrom(true, null, null, null)]
     public class CameraController : MonoBehaviour
     {
         [Header("Zoom Settings")]

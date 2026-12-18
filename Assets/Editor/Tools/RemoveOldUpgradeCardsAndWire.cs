@@ -11,7 +11,6 @@ using ChiefComplaint.Utils;
 
 namespace ChiefComplaint.Editor.Tools
 {
-    [UnityEngine.Scripting.APIUpdating.MovedFrom(true, null, null, null)]
     public class RemoveOldUpgradeCardsAndWire
     {
         [MenuItem("Chief Complaint/Data Tools/Wire Remaining Upgrades and Cleanup")]
