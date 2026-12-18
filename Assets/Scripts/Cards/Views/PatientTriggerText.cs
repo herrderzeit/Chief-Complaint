@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Text;
 using ChiefComplaint.Cards.Data;
+using Unity.Scripting.LifecycleManagement;
 
 namespace ChiefComplaint.Cards.Views
 {
@@ -9,6 +10,8 @@ namespace ChiefComplaint.Cards.Views
     /// why (for example) a Red Tape card has turned up in their hand. Mirrors what
     /// <see cref="PatientCardView"/> does when it executes each trigger.
     /// </summary>
+    // Builder is a scratch buffer cleared before every use, so it needs no reset on entering play mode.
+    [NoAutoStaticsCleanup]
     public static class PatientTriggerText
     {
         private static readonly StringBuilder Builder = new StringBuilder(128);
