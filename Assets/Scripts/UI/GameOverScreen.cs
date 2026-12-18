@@ -51,11 +51,14 @@ namespace ChiefComplaint.UI
         private const string VictoryHighlight = "#AAFFCC";
         private const string LossHighlight = "#FFAAAA";
 
-        // The run stats move down this far while the failure reason is shown, so the two never overlap.
-        private const float ReasonStatsOffset = 60f;
+        // Gaps kept between the failure reason, the run stats and the Restart button; the button never sits lower than MinButtonY.
+        private const float ReasonStatsGap = 16f;
+        private const float StatsButtonGap = 24f;
+        private const float MinButtonY = 60f;
 
         private float titleFontSize;
         private Vector2 statsPosition;
+        private Vector2 buttonPosition;
         private TextMeshProUGUI reasonText;
         private readonly System.Text.StringBuilder reasonBuilder = new System.Text.StringBuilder(256);
 
@@ -71,6 +74,7 @@ namespace ChiefComplaint.UI
             canvasGroup = GetComponent<CanvasGroup>();
             if (titleText != null) titleFontSize = titleText.fontSize;
             if (patientsCuredText != null) statsPosition = patientsCuredText.rectTransform.anchoredPosition;
+            if (restartButton != null) buttonPosition = ((RectTransform)restartButton.transform).anchoredPosition;
             backdrop = GetComponent<Image>();
             restartLabel = restartButton != null ? restartButton.GetComponentInChildren<TextMeshProUGUI>(true) : null;
             if (titleText != null) lossTitleColour = titleText.color;
@@ -126,11 +130,17 @@ namespace ChiefComplaint.UI
                 string phase = pdm.GetEscalationPhase();
 
                 string highlight = victory ? VictoryHighlight : LossHighlight;
+                // Deaths are counted by the Accreditation tracker, including the one that may have ended the run.
+                string lost = accreditation != null
+                    ? $"Total Patients Lost: <color={(accreditation.TotalDeaths > 0 ? FailedColour : highlight)}>{accreditation.TotalDeaths}</color>\n\n"
+                    : "";
                 patientsCuredText.text = $"Escalation Reached: <color={highlight}>{phase}</color>\n\n" +
+                                         lost +
                                          $"Total Patients Cured: {total}\n" +
                                          $"  • Walk-Ins: {pdm.walkInsCured}\n" +
                                          $"  • Ambulances: {pdm.ambulancesCured}\n" +
                                          $"  • Trauma Flights: {pdm.traumaFlightsCured}";
+                LayOutStats(failed != null);
             }
 
             // Freeze the game world.
@@ -146,9 +156,6 @@ namespace ChiefComplaint.UI
         /// </summary>
         private void ShowReason(InspectionResult failed)
         {
-            if (patientsCuredText != null)
-                patientsCuredText.rectTransform.anchoredPosition = statsPosition - new Vector2(0f, failed != null ? ReasonStatsOffset : 0f);
-
             if (failed == null)
             {
                 if (reasonText != null) reasonText.gameObject.SetActive(false);
@@ -161,10 +168,13 @@ namespace ChiefComplaint.UI
             reasonBuilder.Append("Inspection ").Append(failed.Number).Append(" (").Append(failed.Criteria.title)
                 .Append(", end of Shift ").Append(failed.Shift).Append(") failed on:\n");
             var checks = failed.FailedChecks;
+            // Up to three checks fit on one line; four or five are split evenly over two (2 + 2, 3 + 2).
+            int firstLine = checks.Count <= 3 ? checks.Count : (checks.Count + 1) / 2;
             for (int i = 0; i < checks.Count; i++)
             {
                 InspectionCheck check = checks[i];
-                if (i > 0) reasonBuilder.Append("     ");
+                if (i == firstLine) reasonBuilder.Append('\n');
+                else if (i > 0) reasonBuilder.Append("     ");
                 reasonBuilder.Append("<color=").Append(FailedColour).Append("><b>").Append(AccreditationPanel.CheckLabel(check))
                     .Append(' ').Append(failed.Snapshot.ValueOf(check)).Append("</b></color><color=").Append(LimitColour).Append("> (")
                     .Append(AccreditationTracker.IsMaximum(check) ? "at most " : "at least ")
@@ -172,6 +182,33 @@ namespace ChiefComplaint.UI
             }
             reasonText.text = reasonBuilder.ToString();
             reasonText.gameObject.SetActive(true);
+        }
+
+        /// <summary>
+        /// Places the run stats (centred on their scene position) below the failure reason when it is shown, then moves
+        /// the Restart button down if the stats would reach it. Uses the texts' real heights, so a long reason or an extra
+        /// stats line never overlaps. Assumes the stats are centre-anchored and the button bottom-anchored, as in the scene.
+        /// </summary>
+        private void LayOutStats(bool reasonShown)
+        {
+            float half = ((RectTransform)transform).rect.height / 2f;
+            float statsHeight = patientsCuredText.preferredHeight;
+            float centreY = statsPosition.y;
+            if (reasonShown && reasonText != null)
+            {
+                reasonText.ForceMeshUpdate();
+                // The reason is top-anchored with a top pivot: its bottom edge, measured from the screen centre.
+                float reasonBottom = half + reasonText.rectTransform.anchoredPosition.y - reasonText.preferredHeight;
+                float overlap = centreY + statsHeight / 2f - (reasonBottom - ReasonStatsGap);
+                if (overlap > 0f) centreY -= overlap;
+            }
+            patientsCuredText.rectTransform.anchoredPosition = new Vector2(statsPosition.x, centreY);
+
+            if (restartButton == null) return;
+            var button = (RectTransform)restartButton.transform;
+            float statsBottom = half + centreY - statsHeight / 2f;   // measured from the screen bottom
+            float y = Mathf.Min(buttonPosition.y, statsBottom - StatsButtonGap - button.rect.height);
+            button.anchoredPosition = new Vector2(buttonPosition.x, Mathf.Max(MinButtonY, y));
         }
 
         private void BuildReasonText()
