@@ -86,10 +86,12 @@ namespace ChiefComplaint.Cards.Views
         private PatientCardSO triggerTextSource;
 
         [Header("Arrival & Trigger Feedback")]
-        [Tooltip("Seconds a new patient takes to drop into its Triage slot.")]
-        [Min(0.01f)] public float arrivalDuration = 0.45f;
-        [Tooltip("How far above its slot (world units) a new patient starts its drop.")]
-        public float arrivalDropHeight = 1.2f;
+        [Tooltip("Seconds a new patient takes to fly in from the right edge of the screen (the patient deck) to its Triage slot.")]
+        [Min(0.01f)] public float arrivalDuration = 0.5f;
+        [Tooltip("How far past the right screen edge (world units) a new patient starts, so it begins fully off-screen.")]
+        public float arrivalEdgeMargin = 1.8f;
+        [Tooltip("Added to the card's sorting order while it flies in, so it passes over the patients already in Triage.")]
+        public int arrivalSortingBoost = 100;
         [Tooltip("Seconds a trigger pulse lasts.")]
         [Min(0.01f)] public float triggerPulseDuration = 0.4f;
         [Tooltip("Peak card scale while a trigger pulses.")]
@@ -100,6 +102,8 @@ namespace ChiefComplaint.Cards.Views
         /// <summary><c>true</c> while the card is still dropping into its Triage slot.</summary>
         public bool IsArriving { get; private set; }
         private Coroutine arrivalRoutine;
+        private UnityEngine.Rendering.SortingGroup sortingGroup;
+        private bool sortingBoosted;
         private Coroutine pulseRoutine;
         private Vector3 arrivalTarget;
         // The trigger text's own colour, read once so an interrupted flash can never leave it tinted.
@@ -1028,7 +1032,7 @@ namespace ChiefComplaint.Cards.Views
         /// <summary>
         /// Marks the card as arriving, so trigger feedback raised while it is set up (its OnSpawn triggers) waits until
         /// it has landed. Call before <see cref="InitialiseCard"/>, then <see cref="PlayArrival"/> once it is laid out.
-        /// Moves nothing: the card must be laid out at full scale, or its symptom sub-cards land in the wrong places.
+        /// Moves nothing: the card must be laid out in its slot, or its symptom sub-cards land in the wrong places.
         /// </summary>
         public void BeginArrival()
         {
@@ -1039,49 +1043,71 @@ namespace ChiefComplaint.Cards.Views
         }
 
         /// <summary>
-        /// Drops the card into its current local position from <see cref="arrivalDropHeight"/> above, popping its scale
-        /// up from nothing. Call after <see cref="InitialiseCard"/>, with the card parented to its Triage slot.
-        /// <paramref name="delay"/> staggers patients arriving together; the card stays hidden until its turn.
+        /// Deals the card in from just past the right edge of the screen (where the patient deck sits, off-screen) in a
+        /// straight line to its current local position, like the On Shift cards flying to the discard pile at End Shift.
+        /// Call after <see cref="InitialiseCard"/>, with the card parented to its Triage slot. <paramref name="delay"/>
+        /// staggers patients arriving together; the card waits off-screen until its turn.
         /// </summary>
         public void PlayArrival(float delay = 0f)
         {
             if (!Application.isPlaying || !isActiveAndEnabled) return;
+            // The slot position is taken once, by BeginArrival: mid-flight the card is no longer in its slot.
             if (!IsArriving) BeginArrival();
             if (arrivalRoutine != null) StopCoroutine(arrivalRoutine);
-            arrivalTarget = transform.localPosition;
             arrivalRoutine = StartCoroutine(ArrivalRoutine(Mathf.Max(0f, delay)));
         }
 
-        /// <summary>Snaps an arriving card to its slot at once (e.g. when the player grabs it mid-drop).</summary>
+        /// <summary>Snaps an arriving card to its slot at once (e.g. when the player grabs it mid-flight).</summary>
         public void FinishArrival()
         {
             if (!IsArriving) return;
             if (arrivalRoutine != null) StopCoroutine(arrivalRoutine);
             arrivalRoutine = null;
             transform.localPosition = arrivalTarget;
-            transform.localScale = Vector3.one;
+            SetArrivalSortingBoost(false);
             IsArriving = false;
             FlushPendingTriggerFeedback();
         }
 
         private System.Collections.IEnumerator ArrivalRoutine(float delay)
         {
-            Vector3 start = arrivalTarget + Vector3.up * arrivalDropHeight;
+            Vector3 start = OffScreenStart();
             transform.localPosition = start;
-            transform.localScale = Vector3.zero;
+            SetArrivalSortingBoost(true);
 
             for (float t = 0f; t < delay; t += Time.deltaTime) yield return null;
 
             for (float t = 0f; t < arrivalDuration; t += Time.deltaTime)
             {
-                float k = t / arrivalDuration;
-                transform.localPosition = Vector3.LerpUnclamped(start, arrivalTarget, EaseOutCubic(k));
-                transform.localScale = Vector3.one * EaseOutBack(k);
+                // Ease-out: dealt fast off the deck, settling gently into the slot.
+                transform.localPosition = Vector3.Lerp(start, arrivalTarget, EaseOutCubic(t / arrivalDuration));
                 yield return null;
             }
 
             arrivalRoutine = null;
             FinishArrival();
+        }
+
+        /// <summary>The card's start point, in its parent's space: level with its slot, just past the right screen edge.</summary>
+        private Vector3 OffScreenStart()
+        {
+            Transform parent = transform.parent;
+            Vector3 targetWorld = parent != null ? parent.TransformPoint(arrivalTarget) : arrivalTarget;
+            Camera cam = CameraUtil.Main;
+            if (cam == null) return arrivalTarget + Vector3.right * 20f;
+
+            float depth = targetWorld.z - cam.transform.position.z;
+            float edgeX = cam.ViewportToWorldPoint(new Vector3(1f, 0.5f, depth)).x;
+            Vector3 startWorld = new Vector3(Mathf.Max(edgeX + arrivalEdgeMargin, targetWorld.x), targetWorld.y, targetWorld.z);
+            return parent != null ? parent.InverseTransformPoint(startWorld) : startWorld;
+        }
+
+        private void SetArrivalSortingBoost(bool boosted)
+        {
+            if (sortingBoosted == boosted) return;
+            if (sortingGroup == null) sortingGroup = GetComponent<UnityEngine.Rendering.SortingGroup>();
+            if (sortingGroup != null) sortingGroup.sortingOrder += boosted ? arrivalSortingBoost : -arrivalSortingBoost;
+            sortingBoosted = boosted;
         }
 
         /// <summary>Pulses the card, flashes its trigger text and floats the effect above it.</summary>
@@ -1130,6 +1156,7 @@ namespace ChiefComplaint.Cards.Views
         {
             arrivalRoutine = null;
             pulseRoutine = null;
+            SetArrivalSortingBoost(false);
             IsArriving = false;
             pendingTriggerFeedback.Clear();
             transform.localScale = Vector3.one;
@@ -1146,13 +1173,6 @@ namespace ChiefComplaint.Cards.Views
         }
 
         private static float EaseOutCubic(float k) { float u = 1f - k; return 1f - u * u * u; }
-
-        private static float EaseOutBack(float k)
-        {
-            const float c1 = 1.70158f, c3 = c1 + 1f;
-            float u = k - 1f;
-            return 1f + c3 * u * u * u + c1 * u * u;
-        }
 
         private void OnDestroy()
         {

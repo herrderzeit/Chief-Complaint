@@ -105,7 +105,7 @@ namespace ChiefComplaint.Cards.Interaction
                 return;
             }
 
-            // Grabbing a patient that is still dropping into Triage lands it first, so it snaps back to its slot.
+            // Grabbing a patient that is still flying into Triage lands it first, so it snaps back to its slot.
             if (patientView != null) patientView.FinishArrival();
 
             isDragging = true;

@@ -33,7 +33,7 @@ namespace ChiefComplaint.Board
         /// </summary>
         private readonly List<PatientCardView> activePatients = new List<PatientCardView>();
 
-        [Tooltip("Seconds between patients that arrive in Triage together (e.g. the opening patients), so they drop in one by one.")]
+        [Tooltip("Seconds between patients that arrive in Triage together (e.g. the opening patients), so they are dealt in one by one.")]
         [Min(0f)] [SerializeField] private float arrivalStagger = 0.15f;
         private int lastArrivalFrame = -1;
         private int arrivalsThisFrame;
@@ -177,8 +177,8 @@ namespace ChiefComplaint.Board
             view.OnStabilityChanged += HandleStabilityChanged;
 
             HandoverKind handover = PatientDeckManager.Instance.RollHandover(randomPatient);
-            // Marked as arriving first so its OnSpawn trigger effects play once it has landed; the drop itself starts
-            // after InitialiseCard, which must lay the symptom sub-cards out at full scale.
+            // Marked as arriving first so its OnSpawn trigger effects play once it has landed; the flight itself starts
+            // after InitialiseCard, which must lay the symptom sub-cards out with the card in its slot.
             view.BeginArrival();
             view.InitialiseCard(randomPatient, drawnSymptoms, drawnTiers, null, handover); // Prefab logic handled in BoardView
             if (Time.frameCount != lastArrivalFrame) { lastArrivalFrame = Time.frameCount; arrivalsThisFrame = 0; }
