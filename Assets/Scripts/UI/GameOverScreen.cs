@@ -45,6 +45,12 @@ namespace ChiefComplaint.UI
         private const string FailedColour = "#FF8A80";
         private const string LimitColour = "#C9D3DE";
 
+        // Victory theme: a green-tinted backdrop, green title and "Play Again" instead of the loss styling set in the scene.
+        private static readonly Color VictoryTitleColour = new Color(0.36f, 0.89f, 0.6f, 1f);
+        private static readonly Color VictoryBackdropColour = new Color(0f, 0.1f, 0.07f, 0.88f);
+        private const string VictoryHighlight = "#AAFFCC";
+        private const string LossHighlight = "#FFAAAA";
+
         // The run stats move down this far while the failure reason is shown, so the two never overlap.
         private const float ReasonStatsOffset = 60f;
 
@@ -53,11 +59,23 @@ namespace ChiefComplaint.UI
         private TextMeshProUGUI reasonText;
         private readonly System.Text.StringBuilder reasonBuilder = new System.Text.StringBuilder(256);
 
+        // The loss styling from the scene, kept so the screen can switch back after a victory theme.
+        private Image backdrop;
+        private TextMeshProUGUI restartLabel;
+        private Color lossTitleColour;
+        private Color lossBackdropColour;
+        private string lossRestartLabel;
+
         private void Awake()
         {
             canvasGroup = GetComponent<CanvasGroup>();
             if (titleText != null) titleFontSize = titleText.fontSize;
             if (patientsCuredText != null) statsPosition = patientsCuredText.rectTransform.anchoredPosition;
+            backdrop = GetComponent<Image>();
+            restartLabel = restartButton != null ? restartButton.GetComponentInChildren<TextMeshProUGUI>(true) : null;
+            if (titleText != null) lossTitleColour = titleText.color;
+            if (backdrop != null) lossBackdropColour = backdrop.color;
+            if (restartLabel != null) lossRestartLabel = restartLabel.text;
 
             // Ensure the overlay starts fully hidden and non-interactive.
             canvasGroup.alpha = 0f;
@@ -93,7 +111,10 @@ namespace ChiefComplaint.UI
                 if (titleFontSize <= 0f) titleFontSize = titleText.fontSize;
                 titleText.fontSize = title.Length > LongTitleLength ? Mathf.Min(titleFontSize, LongTitleSize) : titleFontSize;
                 titleText.text = title;
+                titleText.color = victory ? VictoryTitleColour : lossTitleColour;
             }
+            if (backdrop != null) backdrop.color = victory ? VictoryBackdropColour : lossBackdropColour;
+            if (restartLabel != null) restartLabel.text = victory ? "Play Again" : lossRestartLabel;
 
             ShowReason(failed);
 
@@ -104,7 +125,8 @@ namespace ChiefComplaint.UI
                 int total = pdm.patientsCured;
                 string phase = pdm.GetEscalationPhase();
 
-                patientsCuredText.text = $"Escalation Reached: <color=#ffaaaa>{phase}</color>\n\n" +
+                string highlight = victory ? VictoryHighlight : LossHighlight;
+                patientsCuredText.text = $"Escalation Reached: <color={highlight}>{phase}</color>\n\n" +
                                          $"Total Patients Cured: {total}\n" +
                                          $"  • Walk-Ins: {pdm.walkInsCured}\n" +
                                          $"  • Ambulances: {pdm.ambulancesCured}\n" +
