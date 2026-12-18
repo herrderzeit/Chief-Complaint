@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using ChiefComplaint.Cards.Data;
 using ChiefComplaint.Cards.Interaction;
 using ChiefComplaint.Cards.Views;
@@ -41,12 +42,25 @@ namespace ChiefComplaint.Core
         /// <summary>The ready team's diagnostic tier (0 when the team isn't ready).</summary>
         public int ReadyTier => TeamReady ? SynergyTier(readyDoctor.powerTier, readyNurse.powerTier) : 0;
 
-        /// <summary>Creates the manager when a board scene loads, so no scene setup is needed.</summary>
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-        private static void Bootstrap()
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics() => SceneManager.sceneLoaded -= HandleSceneLoaded;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        private static void Register()
         {
-            if (Instance == null && GameManager.Instance != null)
-                new GameObject(nameof(StaffSynergyManager)).AddComponent<StaffSynergyManager>();
+            // sceneLoaded covers both the first load and the restart after a game over (scene reload),
+            // which destroys the manager along with the rest of the scene.
+            SceneManager.sceneLoaded -= HandleSceneLoaded;
+            SceneManager.sceneLoaded += HandleSceneLoaded;
+        }
+
+        /// <summary>Creates the manager whenever a board scene loads, so no scene setup is needed.</summary>
+        private static void HandleSceneLoaded(Scene scene, LoadSceneMode mode)
+        {
+            if (Instance != null || GameManager.Instance == null) return;
+            var go = new GameObject(nameof(StaffSynergyManager));
+            SceneManager.MoveGameObjectToScene(go, scene);
+            go.AddComponent<StaffSynergyManager>();
         }
 
         /// <summary>The synergy's diagnostic tier: the weaker of the two cards, clamped to 1-3.</summary>
