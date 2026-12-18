@@ -51,7 +51,7 @@ namespace ChiefComplaint.UI
         private float titleFontSize;
         private Vector2 statsPosition;
         private TextMeshProUGUI reasonText;
-        private static readonly System.Text.StringBuilder reasonBuilder = new System.Text.StringBuilder(256);
+        private readonly System.Text.StringBuilder reasonBuilder = new System.Text.StringBuilder(256);
 
         private void Awake()
         {
